@@ -6,7 +6,10 @@ use App\Enums\QuestionType;
 use App\Models\Lesson;
 use App\Models\Question;
 use App\Models\Term;
+use App\Models\User;
+use App\Models\UserQuestionHistory;
 use App\Services\GamificationService;
+use App\Services\GeminiCurriculumService;
 use App\Services\SpacedRepetitionService;
 use App\Services\WordDictionaryService;
 use Illuminate\Contracts\View\View;
@@ -101,6 +104,10 @@ class LessonPlayer extends Component
     /** @var array<string, mixed> */
     public array $completionSummary = [];
 
+    public ?string $freshRoundNotice = null;
+
+    public string $selectedFocusAngle = 'exam_scenarios';
+
     public function mount(
         ?Lesson $lesson,
         GamificationService $gamificationService,
@@ -123,7 +130,146 @@ class LessonPlayer extends Component
         }
 
         $this->lesson = $lesson->load(['module', 'questions.term']);
+        $this->selectedFocusAngle = $this->lesson->focus_angle ?: 'exam_scenarios';
+
+        if (! $this->failedOutOfHearts && request()->boolean('fresh')) {
+            $this->generateFreshRound(app(GeminiCurriculumService::class), $gamificationService);
+
+            return;
+        }
+
         $this->mapQuestions($this->lesson->questions);
+    }
+
+    public function generateFreshRound(
+        GeminiCurriculumService $geminiService,
+        GamificationService $gamificationService,
+    ): void {
+        if ($this->isReviewMode || ! $this->lesson) {
+            return;
+        }
+
+        $this->lesson->loadMissing(['module', 'questions.term']);
+        $user = Auth::user();
+
+        if ($user) {
+            $rechargedUser = $gamificationService->rechargeHearts($user);
+            if ($rechargedUser->hearts <= 0) {
+                $rechargedUser->hearts = GamificationService::MAX_HEARTS;
+                $rechargedUser->hearts_updated_at = null;
+                $rechargedUser->save();
+            }
+            $this->hearts = $rechargedUser->hearts;
+        } else {
+            $this->hearts = GamificationService::MAX_HEARTS;
+        }
+
+        $existingQuestions = $this->lesson->questions()->with('term')->get();
+        $excludePrompts = [];
+        $seenHashes = [];
+
+        foreach ($existingQuestions as $existingQuestion) {
+            $excludePrompts[] = (string) $existingQuestion->prompt;
+            $typeValue = $existingQuestion->type instanceof QuestionType
+                ? $existingQuestion->type->value
+                : (string) $existingQuestion->type;
+            $seenHashes[] = $existingQuestion->question_hash
+                ?: Question::computeHash($typeValue, (string) $existingQuestion->prompt);
+        }
+
+        if ($user) {
+            $histories = UserQuestionHistory::query()
+                ->where('user_id', $user->id)
+                ->where('lesson_id', $this->lesson->id)
+                ->get(['question_hash', 'prompt_preview']);
+
+            foreach ($histories as $history) {
+                $seenHashes[] = (string) $history->question_hash;
+                if ($history->prompt_preview) {
+                    $excludePrompts[] = (string) $history->prompt_preview;
+                }
+            }
+        }
+
+        $sourceText = $this->resolveLessonSourceText($this->lesson);
+        $generated = $geminiService->generateFreshQuestions(
+            sourceText: $sourceText,
+            excludeQuestions: array_values(array_unique($excludePrompts)),
+            seenHashes: array_values(array_unique($seenHashes)),
+            difficulty: 'intermediate',
+            focusAngle: $this->selectedFocusAngle ?: 'exam_scenarios',
+            count: 5,
+        );
+
+        $termsByLower = [];
+        foreach ($generated['terms'] as $termRow) {
+            $en = trim((string) ($termRow['english_term'] ?? ''));
+            $ar = trim((string) ($termRow['arabic_translation'] ?? ''));
+            if ($en === '' || $ar === '') {
+                continue;
+            }
+
+            $term = Term::query()->firstOrCreate(
+                [
+                    'module_id' => $this->lesson->module_id,
+                    'english_term' => $en,
+                ],
+                [
+                    'arabic_translation' => $ar,
+                    'explanation' => $termRow['explanation'] ?? null,
+                    'phonetic' => $termRow['phonetic'] ?? null,
+                    'context_example' => $termRow['context_example'] ?? null,
+                ],
+            );
+            $termsByLower[mb_strtolower($en, 'UTF-8')] = $term;
+        }
+
+        $nextOrder = ((int) $this->lesson->questions()->max('order_index')) + 1;
+        $createdQuestions = collect();
+
+        foreach ($generated['questions'] as $offset => $qRow) {
+            $type = QuestionType::tryFrom((string) $qRow['type']) ?? QuestionType::MultipleChoice;
+            $prompt = (string) $qRow['prompt'];
+            $hash = (string) ($qRow['question_hash'] ?? Question::computeHash($type->value, $prompt));
+
+            $englishKey = mb_strtolower(trim((string) ($qRow['english_term'] ?? '')), 'UTF-8');
+            $termId = $termsByLower[$englishKey]->id
+                ?? Term::query()->where('module_id', $this->lesson->module_id)->value('id');
+
+            $created = Question::query()->create([
+                'lesson_id' => $this->lesson->id,
+                'term_id' => $termId,
+                'type' => $type,
+                'prompt' => $prompt,
+                'options' => is_array($qRow['options'] ?? null) && $qRow['options'] !== [] ? array_values($qRow['options']) : null,
+                'correct_answer' => (string) $qRow['correct_answer'],
+                'hint' => $qRow['hint'] ?? null,
+                'order_index' => $nextOrder + $offset,
+                'question_hash' => $hash,
+            ]);
+
+            $created->setRelation('term', $created->term_id ? Term::query()->find($created->term_id) : null);
+            $createdQuestions->push($created);
+        }
+
+        if ($createdQuestions->isNotEmpty()) {
+            $this->mapQuestions($createdQuestions);
+            $this->currentIndex = 0;
+            $this->correctCount = 0;
+            $this->sessionXpEarned = 0;
+            $this->hintsRemaining = self::INITIAL_HINTS;
+            $this->completed = false;
+            $this->failedOutOfHearts = false;
+            $this->completionSummary = [];
+            $this->resetQuestionInput();
+
+            $engineLabel = $generated['used_gemini'] ? 'Gemini API' : 'المولّد الذكي المحلي';
+            $this->freshRoundNotice = sprintf(
+                'تم توليد جولة جديدة تحتوي على %d أسئلة غير مكررة (%s).',
+                $createdQuestions->count(),
+                $engineLabel,
+            );
+        }
     }
 
     public function retry(
@@ -386,6 +532,8 @@ class LessonPlayer extends Component
             // SM-2 performance rating: 3 = Good when answered correctly, 1 = Again on mistake
             $spacedRepetitionService->recordReview($user, $question->term, $this->isCorrect ? 3 : 1);
         }
+
+        $this->recordSeenQuestion($user, $question);
 
         $this->dispatch('stats-updated');
         $this->dispatch('feedback-tone', isCorrect: $this->isCorrect);
@@ -770,6 +918,8 @@ class LessonPlayer extends Component
             $spacedRepetitionService->recordReview($user, $question->term, $rating);
         }
 
+        $this->recordSeenQuestion($user, $question);
+
         $this->dispatch('stats-updated');
         $this->dispatch('feedback-tone', isCorrect: true);
     }
@@ -841,5 +991,49 @@ class LessonPlayer extends Component
         }
 
         $this->completed = true;
+    }
+
+    private function recordSeenQuestion(?User $user, Question $question): void
+    {
+        if (! $user) {
+            return;
+        }
+
+        $typeValue = $question->type instanceof QuestionType
+            ? $question->type->value
+            : (string) $question->type;
+        $hash = $question->question_hash ?: Question::computeHash($typeValue, (string) $question->prompt);
+
+        UserQuestionHistory::query()->updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'lesson_id' => $question->lesson_id,
+                'question_hash' => $hash,
+            ],
+            [
+                'question_id' => $question->id,
+                'prompt_preview' => mb_substr((string) $question->prompt, 0, 200, 'UTF-8'),
+                'seen_at' => now(),
+            ],
+        );
+    }
+
+    private function resolveLessonSourceText(Lesson $lesson): string
+    {
+        $parts = array_filter([
+            $lesson->module?->source_content,
+            $lesson->source_excerpt,
+            $lesson->module?->source_excerpt,
+            $lesson->module?->description,
+            $lesson->title,
+        ]);
+
+        foreach ($lesson->questions as $question) {
+            if ($question->term) {
+                $parts[] = "{$question->term->english_term}: {$question->term->arabic_translation} — {$question->term->context_example}";
+            }
+        }
+
+        return trim(implode("\n", array_unique($parts)));
     }
 }

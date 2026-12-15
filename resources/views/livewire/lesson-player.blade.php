@@ -74,6 +74,13 @@
 
     {{-- Focused Study / Exam Card Area --}}
     <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-40 flex flex-col justify-center">
+        @if($freshRoundNotice && ! $completed)
+            <div class="mb-4 rounded-2xl bg-[#EEF2FF] border border-indigo-200 px-4 py-3 text-xs font-bold text-[#4F46E5] flex items-center justify-between gap-2">
+                <span>{{ $freshRoundNotice }}</span>
+                <span class="font-tech text-[11px] bg-white px-2 py-0.5 rounded-lg border border-indigo-200/80" dir="ltr">Gemini Fresh Deck</span>
+            </div>
+        @endif
+
         @if($isReviewMode && count($questions) === 0 && ! $completed)
             <div class="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 text-center space-y-5 shadow-xs">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
@@ -186,6 +193,17 @@
                     >
                         العودة لمسار الامتحان
                     </a>
+                    @if(! $isReviewMode && $lesson)
+                        <button
+                            type="button"
+                            wire:click="generateFreshRound"
+                            wire:loading.attr="disabled"
+                            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 border border-indigo-200 text-[#4F46E5] font-bold text-sm transition cursor-pointer"
+                        >
+                            <span wire:loading.remove wire:target="generateFreshRound">توليد جولة أسئلة جديدة</span>
+                            <span wire:loading wire:target="generateFreshRound">جاري التوليد...</span>
+                        </button>
+                    @endif
                     @if(! ($completionSummary['passed'] ?? false))
                         <button
                             type="button"
@@ -243,6 +261,25 @@
                     @endphp
 
                     <div class="flex flex-wrap items-center gap-2">
+                        @if(! $isReviewMode && $lesson && ! $checked)
+                            <button
+                                type="button"
+                                wire:click="generateFreshRound"
+                                wire:loading.attr="disabled"
+                                title="توليد جولة أسئلة جديدة غير مكررة من مصدر الدفتر"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#EEF2FF]/80 hover:bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80 transition cursor-pointer"
+                            >
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                                    <path d="M3 3v5h5"/>
+                                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                                    <path d="M16 16h5v5"/>
+                                </svg>
+                                <span wire:loading.remove wire:target="generateFreshRound">جولة متجددة</span>
+                                <span wire:loading wire:target="generateFreshRound">جاري التوليد...</span>
+                            </button>
+                        @endif
+
                         @if(! $checked)
                             @if($hintsRemaining > 0)
                                 <button

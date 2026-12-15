@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\QuestionType;
 use App\Models\Lesson;
 use App\Models\Module;
+use App\Services\GeminiCurriculumService;
 use App\Services\LectureImportService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -37,6 +38,20 @@ class LectureImport extends Component
 
     public int $xpReward = 25;
 
+    public string $notebookTitle = '';
+
+    public string $notebookRef = '';
+
+    public string $focusAngle = 'exam_scenarios';
+
+    public string $difficulty = 'intermediate';
+
+    public int $lessonsToGenerate = 2;
+
+    public bool $useGeminiGeneration = true;
+
+    public string $extractedSourceText = '';
+
     /** @var array<int, array{index: int, title: string, content: string}> */
     public array $chunks = [];
 
@@ -59,7 +74,7 @@ class LectureImport extends Component
         $this->moduleId = Module::query()->orderBy('order_index')->value('id');
     }
 
-    public function extract(LectureImportService $importService): void
+    public function extract(LectureImportService $importService, GeminiCurriculumService $geminiService): void
     {
         $this->reset(['statusMessage', 'errorMessage', 'savedLessonId']);
 
@@ -76,15 +91,42 @@ class LectureImport extends Component
             }
 
             if ($rawText === '') {
-                $this->errorMessage = 'يرجى رفع ملف PDF يحتوي على نص قابل للاستخراج أو لصق نص المحاضرة.';
+                $this->errorMessage = 'يرجى رفع ملف PDF يحتوي على نص قابل للاستخراج أو لصق نص المحاضرة أو ملخص NotebookLM.';
 
                 return;
             }
 
+            $this->extractedSourceText = $rawText;
             $prepared = $importService->prepareFromText($rawText);
 
             $this->chunks = $prepared['chunks'];
-            $this->draftTerms = $prepared['terms'];
+            $draftTerms = $prepared['terms'];
+            $draftQuestions = $prepared['questions'];
+
+            $engineLabel = 'المحلل المحلي';
+            if ($this->useGeminiGeneration) {
+                $geminiResult = $geminiService->generateFreshQuestions(
+                    sourceText: $rawText,
+                    excludeQuestions: [],
+                    seenHashes: [],
+                    difficulty: $this->difficulty,
+                    focusAngle: $this->focusAngle,
+                    count: 6,
+                );
+
+                if ($geminiResult['terms'] !== []) {
+                    $draftTerms = $geminiResult['terms'];
+                }
+                if ($geminiResult['questions'] !== []) {
+                    $draftQuestions = $geminiResult['questions'];
+                }
+
+                $engineLabel = $geminiResult['used_gemini']
+                    ? 'Gemini API'
+                    : 'الوضع المحلي الذكي (Fallback)';
+            }
+
+            $this->draftTerms = $draftTerms;
             $this->draftQuestions = array_map(function (array $q): array {
                 if (isset($q['options']) && is_array($q['options'])) {
                     $q['options_text'] = ($q['type'] ?? '') === QuestionType::WordMatching->value
@@ -95,7 +137,7 @@ class LectureImport extends Component
                 }
 
                 return $q;
-            }, $prepared['questions']);
+            }, $draftQuestions);
 
             if ($this->lessonTitle === '' && isset($this->chunks[0]['title'])) {
                 $this->lessonTitle = $this->chunks[0]['title'];
@@ -106,13 +148,69 @@ class LectureImport extends Component
 
             $this->hasExtracted = true;
             $this->statusMessage = sprintf(
-                'تم استخراج %d شريحة و%d مصطلح وتوليد %d سؤال مسودة للمراجعة.',
+                'تم استخراج %d شريحة و%d مصطلح وتوليد %d سؤال عبر %s للمراجعة.',
                 count($this->chunks),
                 count($this->draftTerms),
                 count($this->draftQuestions),
+                $engineLabel,
             );
         } catch (Throwable $e) {
-            $this->errorMessage = 'تعذر تحليل ملف PDF: '.$e->getMessage();
+            $this->errorMessage = 'تعذر تحليل المصدر: '.$e->getMessage();
+        }
+    }
+
+    public function generateNotebookPath(
+        LectureImportService $importService,
+        GeminiCurriculumService $geminiService,
+    ): void {
+        $this->reset(['statusMessage', 'errorMessage', 'savedLessonId']);
+
+        $this->validate([
+            'pdfFile' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'lectureText' => ['nullable', 'string'],
+            'notebookTitle' => ['required', 'string', 'max:255'],
+            'notebookRef' => ['nullable', 'string', 'max:255'],
+            'lessonsToGenerate' => ['required', 'integer', 'min:1', 'max:4'],
+        ]);
+
+        try {
+            $rawText = trim($this->lectureText);
+            if ($this->pdfFile) {
+                $rawText = $importService->extractTextFromUploadedFile($this->pdfFile);
+            }
+
+            if ($rawText === '') {
+                $this->errorMessage = 'يرجى لصق نص مصدر NotebookLM أو رفع ملف PDF لتوليد مسار دروس متجدد.';
+
+                return;
+            }
+
+            $result = $geminiService->createModuleFromNotebook(
+                notebookTitle: $this->notebookTitle,
+                sourceText: $rawText,
+                notebookRef: $this->notebookRef !== '' ? $this->notebookRef : null,
+                focusAngle: $this->focusAngle,
+                difficulty: $this->difficulty,
+                lessonCount: $this->lessonsToGenerate,
+                moduleTitleEn: $this->newModuleTitle !== '' ? $this->newModuleTitle : $this->notebookTitle,
+                moduleTitleAr: $this->newModuleTitleAr !== '' ? $this->newModuleTitleAr : "دفتر: {$this->notebookTitle}",
+            );
+
+            $this->savedLessonId = $result['lessons'][0]->id ?? null;
+            $engine = $result['used_gemini'] ? 'Gemini API' : 'المولّد المحلي الذكي (Fallback)';
+
+            $this->statusMessage = sprintf(
+                'تم إنشاء مسار NotebookLM جديد "%s" يحتوي على %d مراحل و%d أسئلة و%d مصطلحات عبر %s.',
+                $result['module']->title_ar,
+                count($result['lessons']),
+                $result['questions_saved'],
+                $result['terms_saved'],
+                $engine,
+            );
+
+            $this->reset(['lectureText', 'pdfFile', 'hasExtracted', 'chunks', 'draftTerms', 'draftQuestions']);
+        } catch (Throwable $e) {
+            $this->errorMessage = 'تعذر توليد مسار الدفتر: '.$e->getMessage();
         }
     }
 
@@ -234,6 +332,10 @@ class LectureImport extends Component
             termsData: $this->draftTerms,
             questionsData: $normalizedQuestions,
             publish: $publish,
+            notebookTitle: $this->notebookTitle !== '' ? $this->notebookTitle : null,
+            notebookRef: $this->notebookRef !== '' ? $this->notebookRef : null,
+            sourceContent: $this->extractedSourceText !== '' ? $this->extractedSourceText : $this->lectureText,
+            focusAngle: $this->focusAngle,
         );
 
         $this->savedLessonId = $result['lesson']->id;

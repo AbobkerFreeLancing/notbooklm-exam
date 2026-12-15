@@ -76,4 +76,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(DailyLog::class);
     }
+
+    /**
+     * @return HasMany<UserQuestionHistory, $this>
+     */
+    public function questionHistories(): HasMany
+    {
+        return $this->hasMany(UserQuestionHistory::class);
+    }
 }

@@ -231,6 +231,10 @@ class LectureImportService
         array $termsData,
         array $questionsData,
         bool $publish = false,
+        ?string $notebookTitle = null,
+        ?string $notebookRef = null,
+        ?string $sourceContent = null,
+        ?string $focusAngle = null,
     ): array {
         return DB::transaction(function () use (
             $module,
@@ -242,16 +246,47 @@ class LectureImportService
             $termsData,
             $questionsData,
             $publish,
+            $notebookTitle,
+            $notebookRef,
+            $sourceContent,
+            $focusAngle,
         ): array {
+            $cleanSource = trim((string) $sourceContent);
+            $excerpt = $cleanSource !== ''
+                ? Str::limit(preg_replace('/\s+/u', ' ', $cleanSource) ?? $cleanSource, 280)
+                : null;
+
             if (! $module) {
                 $nextModuleOrder = ((int) Module::query()->max('order_index')) + 1;
                 $module = Module::query()->create([
                     'title' => trim((string) $newModuleTitle) ?: 'New Module',
                     'title_ar' => trim((string) $newModuleTitleAr) ?: 'وحدة جديدة',
                     'description' => 'Imported from lecture document.',
+                    'notebook_title' => trim((string) $notebookTitle) ?: null,
+                    'notebook_ref' => trim((string) $notebookRef) ?: null,
+                    'source_content' => $cleanSource !== '' ? $cleanSource : null,
+                    'source_excerpt' => $excerpt,
                     'order_index' => $nextModuleOrder,
                     'is_published' => true,
                 ]);
+            } else {
+                $dirty = false;
+                if ($notebookTitle && ! $module->notebook_title) {
+                    $module->notebook_title = trim($notebookTitle);
+                    $dirty = true;
+                }
+                if ($notebookRef && ! $module->notebook_ref) {
+                    $module->notebook_ref = trim($notebookRef);
+                    $dirty = true;
+                }
+                if ($cleanSource !== '' && ! $module->source_content) {
+                    $module->source_content = $cleanSource;
+                    $module->source_excerpt = $excerpt;
+                    $dirty = true;
+                }
+                if ($dirty) {
+                    $module->save();
+                }
             }
 
             $nextLessonOrder = ((int) $module->lessons()->max('order_index')) + 1;
@@ -261,6 +296,8 @@ class LectureImportService
                 'title_ar' => trim($lessonTitleAr),
                 'order_index' => $nextLessonOrder,
                 'xp_reward' => max(5, $xpReward),
+                'source_excerpt' => $excerpt,
+                'focus_angle' => $focusAngle,
                 'is_published' => $publish,
             ]);
 

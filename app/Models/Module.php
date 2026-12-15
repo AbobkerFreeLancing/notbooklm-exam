@@ -16,6 +16,10 @@ class Module extends Model
         'title',
         'title_ar',
         'description',
+        'notebook_title',
+        'notebook_ref',
+        'source_content',
+        'source_excerpt',
         'order_index',
         'is_published',
     ];

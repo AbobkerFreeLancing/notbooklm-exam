@@ -19,6 +19,8 @@ class Lesson extends Model
         'title_ar',
         'order_index',
         'xp_reward',
+        'source_excerpt',
+        'focus_angle',
         'is_published',
     ];
 
@@ -56,5 +58,13 @@ class Lesson extends Model
     public function userProgress(): HasMany
     {
         return $this->hasMany(UserLessonProgress::class);
+    }
+
+    /**
+     * @return HasMany<UserQuestionHistory, $this>
+     */
+    public function questionHistories(): HasMany
+    {
+        return $this->hasMany(UserQuestionHistory::class);
     }
 }

@@ -24,7 +24,27 @@ class Question extends Model
         'audio_url',
         'image_url',
         'order_index',
+        'question_hash',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Question $question): void {
+            if (! $question->question_hash && $question->prompt) {
+                $typeValue = $question->type instanceof QuestionType
+                    ? $question->type->value
+                    : (string) $question->type;
+                $question->question_hash = self::computeHash($typeValue, (string) $question->prompt);
+            }
+        });
+    }
+
+    public static function computeHash(string $type, string $prompt): string
+    {
+        $normalizedPrompt = preg_replace('/\s+/u', ' ', mb_strtolower(trim($prompt), 'UTF-8')) ?? '';
+
+        return hash('sha256', mb_strtolower(trim($type), 'UTF-8').'|'.$normalizedPrompt);
+    }
 
     /**
      * @return array<string, string>

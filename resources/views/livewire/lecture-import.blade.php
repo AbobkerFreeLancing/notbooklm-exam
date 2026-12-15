@@ -67,14 +67,62 @@
         </div>
 
         <div>
-            <label class="block text-xs font-bold text-slate-700 mb-2">أو الصق نص المحاضرة مباشرة</label>
+            <label class="block text-xs font-bold text-slate-700 mb-2">أو الصق ملخص / نص مصدر NotebookLM أو المحاضرة مباشرة</label>
             <textarea
                 wire:model="lectureText"
                 rows="5"
                 dir="ltr"
-                placeholder="Paste lecture slides or text here (e.g. Concurrency control, Schema definition, Two-tier architecture...)"
+                placeholder="Paste NotebookLM summary, lecture slides, or exam notes here (e.g. Concurrency control, Schema definition, Two-tier architecture...)"
                 class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none p-3.5 text-xs sm:text-sm font-tech bg-[#F8F9FB]"
             ></textarea>
+        </div>
+
+        {{-- NotebookLM Source & Gemini Regeneration Settings --}}
+        <div class="rounded-2xl bg-[#F8F9FB] border border-slate-200/90 p-4 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="text-xs font-extrabold text-slate-800">ربط مصدر NotebookLM وإعدادات التوليد بالذكاء الاصطناعي (Gemini)</p>
+                    <p class="text-[11px] text-slate-500">تُحفَظ بيانات المصدر مع الوحدة لتوليد جولات أسئلة جديدة غير مكررة لاحقاً.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-[#4F46E5] cursor-pointer">
+                    <input type="checkbox" wire:model="useGeminiGeneration" class="rounded border-slate-300">
+                    <span>استخدام Gemini / المولّد الذكي</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">اسم الدفتر / المصدر (Notebook Title)</label>
+                    <input type="text" wire:model="notebookTitle" dir="ltr" placeholder="e.g. DBMS Midterm Notebook" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-tech bg-white">
+                    @error('notebookTitle') <p class="text-xs text-[#B91C1C] font-semibold mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">مرجع المصدر / الرابط (Notebook Ref)</label>
+                    <input type="text" wire:model="notebookRef" dir="ltr" placeholder="e.g. notebooklm://ch3-transactions" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-tech bg-white">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">زاوية التركيز</label>
+                    <select wire:model="focusAngle" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm font-bold bg-white">
+                        @foreach(\App\Services\GeminiCurriculumService::FOCUS_ANGLES as $angleKey => $angleLabel)
+                            <option value="{{ $angleKey }}">{{ $angleLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">المستوى</label>
+                        <select wire:model="difficulty" class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold bg-white">
+                            @foreach(\App\Services\GeminiCurriculumService::DIFFICULTIES as $diffKey => $diffLabel)
+                                <option value="{{ $diffKey }}">{{ $diffLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 mb-1">عدد المراحل</label>
+                        <input type="number" wire:model="lessonsToGenerate" min="1" max="4" dir="ltr" class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-tech bg-white">
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -94,14 +142,24 @@
             </div>
         </div>
 
-        <div class="flex justify-end">
+        <div class="flex flex-wrap justify-end gap-3">
+            <button
+                type="button"
+                wire:click="generateNotebookPath"
+                wire:loading.attr="disabled"
+                class="px-5 py-2.5 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 border border-indigo-200 text-[#4F46E5] font-bold text-xs sm:text-sm transition cursor-pointer"
+            >
+                <span wire:loading.remove wire:target="generateNotebookPath">توليد مسار دروس جديد مباشرة من الدفتر</span>
+                <span wire:loading wire:target="generateNotebookPath">جاري بناء مسار الدفتر...</span>
+            </button>
+
             <button
                 type="button"
                 wire:click="extract"
                 wire:loading.attr="disabled"
                 class="px-6 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"
             >
-                <span wire:loading.remove wire:target="extract">استخراج المحتوى وتوليد الأسئلة</span>
+                <span wire:loading.remove wire:target="extract">استخراج المحتوى وتوليد مسودة أسئلة</span>
                 <span wire:loading wire:target="extract">جاري التحليل والاستخراج...</span>
             </button>
         </div>

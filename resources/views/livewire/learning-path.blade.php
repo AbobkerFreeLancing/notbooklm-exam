@@ -26,15 +26,24 @@
             </div>
         </div>
 
-        <a
-            href="{{ route('review') }}"
-            class="self-start sm:self-center shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition"
-        >
-            <span>ابدأ المراجعة</span>
-            <span class="px-2 py-0.5 rounded-lg bg-white/15 text-white text-xs font-tech" dir="ltr">
-                {{ $dueQuestionsCount }}
-            </span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            <a
+                href="{{ route('admin.lectures.import') }}"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F8F9FB] hover:bg-[#EEF2FF] border border-slate-200/90 hover:border-indigo-200 text-slate-700 hover:text-[#4F46E5] font-bold text-xs transition"
+            >
+                <span>+ مصدر NotebookLM</span>
+            </a>
+
+            <a
+                href="{{ route('review') }}"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition"
+            >
+                <span>ابدأ المراجعة</span>
+                <span class="px-2 py-0.5 rounded-lg bg-white/15 text-white text-xs font-tech" dir="ltr">
+                    {{ $dueQuestionsCount }}
+                </span>
+            </a>
+        </div>
     </div>
 
     {{-- Interactive Challenges Quick Bar --}}
@@ -88,12 +97,19 @@
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold font-tech" dir="ltr">
                                 Notebook {{ $module->order_index }}
                             </span>
+                            @if($module->notebook_title)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold font-tech" dir="ltr">
+                                    Source: {{ $module->notebook_title }}
+                                </span>
+                            @endif
                             <span class="text-xs font-semibold text-slate-400 font-tech" dir="ltr">
                                 Exam Focus: {{ $module->title }}
                             </span>
                         </div>
                         <h1 class="text-xl font-extrabold text-slate-900">{{ $module->title_ar }}</h1>
-                        @if($module->description)
+                        @if($module->source_excerpt)
+                            <p class="text-xs text-slate-500 font-tech leading-relaxed" dir="ltr">{{ $module->source_excerpt }}</p>
+                        @elseif($module->description)
                             <p class="text-xs text-slate-500 font-tech" dir="ltr">{{ $module->description }}</p>
                         @endif
                     </div>
@@ -147,9 +163,8 @@
                                 </span>
                             </div>
                         @elseif($status === 'completed')
-                            <a href="{{ route('lesson.play', $lesson) }}"
-                               class="block rounded-2xl bg-white hover:bg-[#F8F9FB] border border-slate-200/90 hover:border-emerald-300 p-4 shadow-xs transition">
-                                <div class="flex items-center justify-between gap-4">
+                            <div class="rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 p-4 shadow-xs transition space-y-3">
+                                <a href="{{ route('lesson.play', $lesson) }}" class="flex items-center justify-between gap-4">
                                     <div class="flex items-center gap-3.5 min-w-0">
                                         <div class="w-11 h-11 rounded-xl bg-[#DCFCE7] border border-emerald-200 text-[#15803D] flex items-center justify-center shrink-0">
                                             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -170,8 +185,16 @@
                                         </span>
                                         <span class="block text-[10px] font-bold text-slate-400 mt-1 text-center">مكتمل</span>
                                     </div>
+                                </a>
+                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                                    <a href="{{ route('lesson.play', $lesson) }}" class="text-[11px] font-bold text-slate-500 hover:text-slate-800">
+                                        إعادة الأسئلة الحالية
+                                    </a>
+                                    <a href="{{ route('lesson.play', ['lesson' => $lesson, 'fresh' => 1]) }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] text-[11px] font-bold transition">
+                                        <span>جولة أسئلة متجددة</span>
+                                    </a>
                                 </div>
-                            </a>
+                            </div>
                         @else
                             <a href="{{ route('lesson.play', $lesson) }}"
                                class="block rounded-2xl bg-white border-2 border-[#4F46E5] p-4 shadow-sm ring-4 ring-[#EEF2FF] hover:bg-[#F8F9FB] transition">
