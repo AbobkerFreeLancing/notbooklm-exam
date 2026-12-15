@@ -162,4 +162,61 @@ class WordPopoverAndHintsTest extends TestCase
             ->assertSet('hintsRemaining', 0)
             ->assertNotSet('hintErrorMessage', null);
     }
+
+    public function test_lesson_player_renders_full_sentence_audio_and_ltr_sentence_containers(): void
+    {
+        $user = User::factory()->create();
+        $module = Module::factory()->create();
+        $lesson = Lesson::factory()->create(['module_id' => $module->id]);
+        $term = Term::factory()->create(['module_id' => $module->id, 'english_term' => 'Three-tier architecture']);
+
+        // 1. Pure English FillBlank prompt
+        Question::factory()->fillBlank(
+            prompt: 'The data stored in a database at a particular moment is called a ___.',
+            correctAnswer: 'database instance',
+            options: ['database instance', 'primary key'],
+        )->create(['lesson_id' => $lesson->id, 'order_index' => 1]);
+
+        // 2. Pure English MultipleChoice prompt
+        Question::factory()->multipleChoice(
+            prompt: 'Which layer sits between the client and the database?',
+            options: ['Application Server', 'Disk'],
+            correctAnswer: 'Application Server',
+        )->create(['lesson_id' => $lesson->id, 'order_index' => 2]);
+
+        // 3. Mixed Arabic + English prompt
+        Question::factory()->translation(
+            prompt: 'رتّب الترجمة العربية لمصطلح: Three-tier architecture',
+            correctAnswer: 'المعمارية ثلاثية الطبقات',
+        )->create([
+            'lesson_id' => $lesson->id,
+            'term_id' => $term->id,
+            'options' => ['المعمارية', 'ثلاثية', 'الطبقات'],
+            'order_index' => 3,
+        ]);
+
+        $this->actingAs($user);
+
+        $player = Livewire::test(LessonPlayer::class, ['lesson' => $lesson])
+            ->assertSee('نطق الجملة كاملة')
+            ->assertSee('speakSentence')
+            ->assertSee('The data stored in a database at a particular moment is called a blank.')
+            ->assertSee('dir="ltr"', escape: false);
+
+        // Advance to pure English multiple choice question
+        $player->call('selectOption', 'database instance')
+            ->call('checkAnswer')
+            ->call('nextQuestion')
+            ->assertSee('Which layer sits between the client and the database?')
+            ->assertSee('speakSentence')
+            ->assertSee('dir="ltr" style="unicode-bidi: isolate;"', escape: false);
+
+        // Advance to mixed Arabic + English question -> English run isolated in <span dir="ltr">
+        $player->call('selectOption', 'Application Server')
+            ->call('checkAnswer')
+            ->call('nextQuestion')
+            ->assertSee('Three-tier')
+            ->assertSee('architecture')
+            ->assertSee('dir="ltr" style="unicode-bidi: isolate;"', escape: false);
+    }
 }

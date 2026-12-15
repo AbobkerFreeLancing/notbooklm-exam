@@ -199,7 +199,24 @@
             </div>
         @elseif($currentQuestion)
             {{-- Focused Study / Exam Card --}}
-            <div class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-6" wire:key="question-card-{{ $currentQuestion['id'] }}-{{ $currentIndex }}">
+            <div
+                class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-6"
+                wire:key="question-card-{{ $currentQuestion['id'] }}-{{ $currentIndex }}"
+                x-data="{
+                    slowSpeech: false,
+                    speakingSentence: false,
+                    boundaryStart: -1,
+                    boundaryEnd: -1,
+                    toggleSentence(text, audioUrl) {
+                        window.speakSentence(text, {
+                            slow: this.slowSpeech,
+                            audioUrl: audioUrl,
+                            onStateChange: (active) => { this.speakingSentence = active; },
+                            onBoundary: (start, end) => { this.boundaryStart = start; this.boundaryEnd = end; }
+                        });
+                    }
+                }"
+            >
                 {{-- Top Meta Bar: Question Type & Exam Language Audio --}}
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                     <div class="flex items-center gap-2">
@@ -219,6 +236,7 @@
 
                     @php
                         $speechText = $currentQuestion['english_term'] ?: ($currentQuestion['type'] === 'fill_blank' ? str_replace('___', '', $currentQuestion['prompt']) : null);
+                        $sentenceSpeechText = $currentQuestion['sentence_speech_text'] ?? $speechText;
                         $speechAudioUrl = $currentQuestion['audio_url'] ?? null;
                     @endphp
 
@@ -248,18 +266,50 @@
                             @endif
                         @endif
 
+                        @if($sentenceSpeechText)
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="toggleSentence(@js($sentenceSpeechText), @js($speechAudioUrl))"
+                                    title="نطق الجملة الإنجليزية بالكامل"
+                                    :class="speakingSentence ? 'bg-[#4F46E5] text-white border-[#4F46E5]' : 'bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border-indigo-200/80'"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition"
+                                >
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                                    </svg>
+                                    <span x-text="speakingSentence ? 'إيقاف النطق' : 'نطق الجملة كاملة'">نطق الجملة كاملة</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    @click="slowSpeech = !slowSpeech"
+                                    :class="slowSpeech ? 'bg-[#FEF3C7] border-amber-300 text-[#B45309]' : 'bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border-slate-200'"
+                                    title="تبديل سرعة قراءة الجملة (بطيء 0.75 / عادي 1.0)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <polyline points="12 6 12 12 16 14"/>
+                                    </svg>
+                                    <span>بطيء</span>
+                                </button>
+                            </div>
+                        @endif
+
                         @if($speechText || $speechAudioUrl)
                             <div class="flex items-center gap-1.5">
                                 <button
                                     type="button"
                                     onclick="speakEnglish(@js($speechText), 0.95, @js($speechAudioUrl))"
                                     title="نطق المصطلح الإنجليزي"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border border-indigo-200/80 text-xs font-bold cursor-pointer transition"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#EEF2FF] text-slate-700 hover:text-[#4F46E5] border border-slate-200 text-xs font-bold cursor-pointer transition"
                                 >
-                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                                         <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
                                     </svg>
                                     @if($currentQuestion['english_term'])
                                         <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
@@ -270,14 +320,11 @@
                                 <button
                                     type="button"
                                     onclick="speakEnglish(@js($speechText), 0.6, @js($speechAudioUrl))"
-                                    title="نطق بطيء"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer transition"
+                                    title="نطق المصطلح ببطء (0.6)"
+                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-bold font-tech cursor-pointer transition"
+                                    dir="ltr"
                                 >
-                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"/>
-                                        <polyline points="12 6 12 12 16 14"/>
-                                    </svg>
-                                    <span>بطيء</span>
+                                    0.6x
                                 </button>
                             </div>
                         @endif
@@ -300,13 +347,18 @@
                     </div>
                 @endif
 
-                {{-- Question Prompt with Interactive Tap-to-Translate English Words --}}
+                {{-- Question Prompt with Interactive Tap-to-Translate English Words & Proper LTR Direction --}}
                 <div class="relative space-y-2">
+                    <div x-show="speakingSentence" x-cloak class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold">
+                        <span class="w-2 h-2 rounded-full bg-[#4F46E5] animate-pulse"></span>
+                        <span>جاري نطق الجملة كاملة (<span x-text="slowSpeech ? '0.75x' : '1.0x'"></span>)...</span>
+                    </div>
+
                     @if($currentQuestion['type'] === 'fill_blank')
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-xs font-bold text-slate-400">أكمل العبارة الإنجليزية (انقر على أي كلمة لترجمتها ونطقها):</p>
                         </div>
-                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed font-tech text-left bg-[#F8F9FB] rounded-2xl border border-slate-200/80 p-4" dir="ltr">
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed font-tech text-left bg-[#F8F9FB] rounded-2xl border border-slate-200/80 p-4" dir="ltr" style="unicode-bidi: isolate;">
                             @foreach($currentQuestion['prompt_parts'] ?? [] as $partIndex => $tokens)
                                 @if($partIndex > 0)
                                     <span class="inline-block min-w-28 px-3 py-0.5 mx-1 rounded-lg border-b-2 border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5] text-center">{{ $selectedAnswer !== '' ? $selectedAnswer : '______' }}</span>
@@ -316,6 +368,7 @@
                                         <button
                                             type="button"
                                             wire:click="inspectWord(@js($token['text']))"
+                                            :class="speakingSentence && boundaryStart >= {{ $token['start'] ?? -1 }} && boundaryStart < {{ $token['end'] ?? -1 }} ? 'bg-[#EEF2FF] text-[#4F46E5] ring-1 ring-indigo-300' : ''"
                                             class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 transition cursor-pointer"
                                         >{{ $token['text'] }}</button>
                                     @else
@@ -324,18 +377,40 @@
                                 @endforeach
                             @endforeach
                         </h1>
-                    @else
-                        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+                    @elseif($currentQuestion['prompt_is_english'] ?? false)
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed font-tech text-left bg-[#F8F9FB] rounded-2xl border border-slate-200/80 p-4" dir="ltr" style="unicode-bidi: isolate;">
                             @foreach($currentQuestion['prompt_parts'][0] ?? [] as $token)
                                 @if($token['is_word'])
                                     <button
                                         type="button"
                                         wire:click="inspectWord(@js($token['text']))"
-                                        dir="ltr"
-                                        class="inline font-tech font-bold border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-1 transition cursor-pointer"
+                                        :class="speakingSentence && boundaryStart >= {{ $token['start'] ?? -1 }} && boundaryStart < {{ $token['end'] ?? -1 }} ? 'bg-[#EEF2FF] text-[#4F46E5] ring-1 ring-indigo-300' : ''"
+                                        class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 transition cursor-pointer"
                                     >{{ $token['text'] }}</button>
                                 @else
                                     <span>{{ $token['text'] }}</span>
+                                @endif
+                            @endforeach
+                        </h1>
+                    @else
+                        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" dir="rtl">
+                            @foreach($currentQuestion['prompt_parts'] ?? [] as $segment)
+                                @if($segment['is_english_run'] ?? false)
+                                    <span dir="ltr" style="unicode-bidi: isolate;" class="inline-block font-tech font-bold mx-1">
+                                        @foreach($segment['tokens'] ?? [] as $token)
+                                            @if($token['is_word'])
+                                                <button
+                                                    type="button"
+                                                    wire:click="inspectWord(@js($token['text']))"
+                                                    class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 transition cursor-pointer"
+                                                >{{ $token['text'] }}</button>
+                                            @else
+                                                <span>{{ $token['text'] }}</span>
+                                            @endif
+                                        @endforeach
+                                    </span>
+                                @else
+                                    <span>{{ $segment['text'] ?? '' }}</span>
                                 @endif
                             @endforeach
                         </h1>

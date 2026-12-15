@@ -460,11 +460,49 @@ class LessonPlayer extends Component
                 shuffle($matchRight);
             }
 
+            $isEnglishPrompt = ! preg_match('/\p{Arabic}/u', $q->prompt)
+                && (bool) preg_match('/[A-Za-z]/', $q->prompt);
+
             if ($q->type === QuestionType::FillBlank) {
                 $segments = explode('___', $q->prompt);
-                $promptParts = array_map(fn (string $seg): array => $dictionary->tokenizeForDisplay($seg), $segments);
+                $promptParts = [];
+                $cursor = 0;
+
+                foreach ($segments as $segIndex => $seg) {
+                    if ($segIndex > 0) {
+                        $cursor += 5; // length of 'blank' in sentence_speech_text
+                    }
+                    $tokens = $dictionary->tokenizeForDisplay($seg);
+                    foreach ($tokens as &$tok) {
+                        $len = mb_strlen($tok['text'], 'UTF-8');
+                        $tok['start'] = $cursor;
+                        $tok['end'] = $cursor + $len;
+                        $cursor += $len;
+                    }
+                    unset($tok);
+                    $promptParts[] = $tokens;
+                }
+
+                $sentenceSpeechText = trim(str_replace('___', 'blank', $q->prompt));
+            } elseif ($isEnglishPrompt) {
+                $tokens = $dictionary->tokenizeForDisplay($q->prompt);
+                $cursor = 0;
+                foreach ($tokens as &$tok) {
+                    $len = mb_strlen($tok['text'], 'UTF-8');
+                    $tok['start'] = $cursor;
+                    $tok['end'] = $cursor + $len;
+                    $cursor += $len;
+                }
+                unset($tok);
+
+                $promptParts = [$tokens];
+                $sentenceSpeechText = trim($q->prompt);
             } else {
-                $promptParts = [$dictionary->tokenizeForDisplay($q->prompt)];
+                $promptParts = $dictionary->segmentMixedText($q->prompt);
+                $sentenceSpeechText = $q->term?->english_term;
+                if (! $sentenceSpeechText && preg_match('/([A-Za-z][A-Za-z0-9\s\-]{2,})/u', $q->prompt, $m)) {
+                    $sentenceSpeechText = trim($m[1]);
+                }
             }
 
             return [
@@ -472,7 +510,9 @@ class LessonPlayer extends Component
                 'term_id' => $q->term_id,
                 'type' => $q->type->value,
                 'prompt' => $q->prompt,
+                'prompt_is_english' => $isEnglishPrompt,
                 'prompt_parts' => $promptParts,
+                'sentence_speech_text' => $sentenceSpeechText,
                 'options' => $q->options ?? [],
                 'hint' => $q->hint,
                 'audio_url' => $q->audio_url ?: $q->term?->audio_url,

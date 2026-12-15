@@ -110,6 +110,44 @@ class WordDictionaryService
     }
 
     /**
+     * Group mixed Arabic/English text into isolated LTR English runs and RTL segments
+     * so multi-word English phrases never invert word order inside RTL headings.
+     *
+     * @return array<int, array{is_english_run: bool, text?: string, tokens?: array<int, array{is_word: bool, text: string}>}>
+     */
+    public function segmentMixedText(string $text): array
+    {
+        if ($text === '') {
+            return [];
+        }
+
+        $parts = preg_split(
+            '/([A-Za-z]+(?:[\s\-]+[A-Za-z]+)*)/u',
+            $text,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY,
+        );
+
+        if (! is_array($parts)) {
+            return [['is_english_run' => false, 'text' => $text]];
+        }
+
+        return array_map(function (string $part): array {
+            if (preg_match('/^[A-Za-z]/', $part)) {
+                return [
+                    'is_english_run' => true,
+                    'tokens' => $this->tokenizeForDisplay($part),
+                ];
+            }
+
+            return [
+                'is_english_run' => false,
+                'text' => $part,
+            ];
+        }, $parts);
+    }
+
+    /**
      * @return array<string, array{ar: string, exp: string}>
      */
     private function academicDictionary(): array
