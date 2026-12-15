@@ -47,16 +47,47 @@
                     'sm:-translate-x-10',
                 ];
                 $globalLessonCounter = 0;
+                $previousNotebookId = null;
             @endphp
 
-            {{-- Exam Prep Notebooks (Modules & Zig-Zag Nodes) --}}
+            {{-- Exam Prep Notebooks (Modules & Source-Segmented Tracks) --}}
             @forelse($modules as $module)
                 @php
                     $checkpoint = $checkpointStates[$module->id] ?? ['unlocked' => false, 'claimed' => false];
+                    $sourceMeta = $sourceStates[$module->id] ?? ['status' => 'pending', 'completed' => 0, 'total' => 0, 'questions_total' => 0];
+                    $isCollapsed = (bool) ($collapsedModules[$module->id] ?? false);
+                    $firstModuleLesson = $module->lessons->first();
+                    $showNotebookHeader = $module->notebook_id && $module->notebook_id !== $previousNotebookId;
+                    $previousNotebookId = $module->notebook_id;
+                    $nbStat = $module->notebook_id ? ($notebookStats[$module->notebook_id] ?? ['sources_count' => 1, 'completed_sources' => 0]) : null;
                 @endphp
 
+                @if($showNotebookHeader && $module->notebook)
+                    <div class="rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-lg bg-[#EEF2FF] text-[#5E4AE3] text-[11px] font-bold">
+                                    دفتر المصادر المتكامل
+                                </span>
+                                <span class="text-xs font-bold text-slate-500 font-tech" dir="ltr">
+                                    {{ $nbStat['sources_count'] ?? 1 }} sources
+                                </span>
+                            </div>
+                            <h2 class="text-lg font-extrabold text-slate-900 truncate">{{ $module->notebook->title_ar ?: $module->notebook->title }}</h2>
+                            @if($module->notebook->description)
+                                <p class="text-xs text-slate-500 line-clamp-2">{{ $module->notebook->description }}</p>
+                            @endif
+                        </div>
+                        <div class="shrink-0 flex items-center gap-2">
+                            <span class="px-3 py-1.5 rounded-xl bg-[#F8F9FB] border border-slate-200/90 text-xs font-bold text-slate-700 font-tech" dir="ltr">
+                                {{ $nbStat['completed_sources'] ?? 0 }}/{{ $nbStat['sources_count'] ?? 1 }} مكتمل
+                            </span>
+                        </div>
+                    </div>
+                @endif
+
                 <section class="space-y-6">
-                    {{-- Prominent Academic Notebook Module Header --}}
+                    {{-- Prominent Academic Notebook / Source Module Header --}}
                     <div class="rounded-2xl bg-[#5E4AE3] text-white border border-indigo-400/30 p-5 sm:p-6 shadow-sm">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                             <div class="space-y-1.5 min-w-0">
@@ -64,16 +95,29 @@
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/15 text-white text-[11px] font-bold font-tech" dir="ltr">
                                         Notebook {{ $module->order_index }}
                                     </span>
-                                    @if($module->notebook_title)
+                                    @if($module->source_type)
+                                        <span class="px-2 py-0.5 rounded-md bg-white text-[#5E4AE3] text-[10px] font-extrabold font-tech" dir="ltr">
+                                            {{ $module->source_type }}
+                                        </span>
+                                    @endif
+                                    @if($module->source_name)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold font-tech" dir="ltr">
+                                            {{ $module->source_name }}
+                                        </span>
+                                    @elseif($module->notebook_title)
                                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold font-tech" dir="ltr">
                                             Source: {{ $module->notebook_title }}
                                         </span>
                                     @endif
-                                    <span class="text-xs font-semibold text-indigo-100 font-tech" dir="ltr">
-                                        {{ $module->title }}
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold {{ $sourceMeta['status'] === 'completed' ? 'bg-[#DCFCE7] text-[#15803D]' : ($sourceMeta['status'] === 'in_progress' ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-white/15 text-white') }}">
+                                        {{ $sourceMeta['status'] === 'completed' ? 'مصدر مكتمل' : ($sourceMeta['status'] === 'in_progress' ? 'قيد التدريب' : 'جديد') }}
                                     </span>
                                 </div>
                                 <h1 class="text-xl font-extrabold text-white">{{ $module->title_ar }}</h1>
+                                <p class="text-[11px] font-bold text-indigo-100/90">
+                                    {{ $module->terms_count }} مصطلح &bull; {{ $sourceMeta['questions_total'] }} أسئلة &bull;
+                                    <span class="font-tech" dir="ltr">{{ $module->title }}</span>
+                                </p>
                                 @if($module->source_excerpt)
                                     <p class="text-xs text-indigo-100/90 font-tech leading-relaxed line-clamp-2" dir="ltr">{{ $module->source_excerpt }}</p>
                                 @elseif($module->description)
@@ -81,19 +125,35 @@
                                 @endif
                             </div>
 
-                            <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+                            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
                                 <a href="{{ route('glossary', ['module' => $module->id]) }}"
-                                   class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition">
+                                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition">
                                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
                                         <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
                                     </svg>
                                     <span>الدليل / المصطلحات ({{ $module->terms_count }})</span>
                                 </a>
+
+                                @if($firstModuleLesson)
+                                    <a href="{{ route('lesson.play', ['lesson' => $firstModuleLesson, 'fresh' => 1]) }}"
+                                       class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white text-[#5E4AE3] hover:bg-[#EEF2FF] text-xs font-bold transition">
+                                        <span>جولة متجددة</span>
+                                    </a>
+                                @endif
+
+                                <button
+                                    type="button"
+                                    wire:click="toggleModuleCollapse({{ $module->id }})"
+                                    class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition cursor-pointer"
+                                >
+                                    <span>{{ $isCollapsed ? 'فتح' : 'طي' }}</span>
+                                </button>
                             </div>
                         </div>
                     </div>
 
+                    @unless($isCollapsed)
                     {{-- Connected Zig-Zag Path with Circular Nodes & Sub-Group Dividers --}}
                     <div class="relative flex flex-col items-center gap-5 py-2">
                         @foreach($module->lessons as $lessonIndex => $lesson)
@@ -216,6 +276,7 @@
                             @endif
                         </div>
                     </div>
+                    @endunless
                 </section>
             @empty
                 <div class="rounded-2xl bg-white border border-slate-200/90 p-10 text-center shadow-xs">

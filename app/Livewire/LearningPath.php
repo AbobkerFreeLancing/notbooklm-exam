@@ -25,6 +25,18 @@ class LearningPath extends Component
 {
     public ?string $checkpointNotice = null;
 
+    /** @var array<int, bool> */
+    public array $collapsedModules = [];
+
+    public function toggleModuleCollapse(int $moduleId): void
+    {
+        if (isset($this->collapsedModules[$moduleId])) {
+            unset($this->collapsedModules[$moduleId]);
+        } else {
+            $this->collapsedModules[$moduleId] = true;
+        }
+    }
+
     #[On('stats-updated')]
     public function refreshDashboard(): void
     {
@@ -82,7 +94,10 @@ class LearningPath extends Component
             ->where('is_published', true)
             ->orderBy('order_index')
             ->withCount('terms')
-            ->with(['lessons' => fn ($q) => $q->where('is_published', true)->withCount('questions')->orderBy('order_index')])
+            ->with([
+                'notebook',
+                'lessons' => fn ($q) => $q->where('is_published', true)->withCount('questions')->orderBy('order_index'),
+            ])
             ->get();
 
         $progressMap = $user
@@ -106,6 +121,8 @@ class LearningPath extends Component
         }
 
         $lessonStates = [];
+        $sourceStates = [];
+        $notebookStats = [];
         $totalLessonsCount = 0;
         $completedLessonsCount = 0;
         $activeLesson = null;
@@ -113,6 +130,7 @@ class LearningPath extends Component
 
         foreach ($modules as $module) {
             $moduleCompleted = 0;
+            $moduleLessonTotal = $module->lessons->count();
 
             foreach ($module->lessons as $lesson) {
                 $totalLessonsCount++;
@@ -131,6 +149,30 @@ class LearningPath extends Component
                     'status' => $status->value,
                     'score' => $progress?->score_percentage ?? 0,
                 ];
+            }
+
+            $sourceStatus = $moduleLessonTotal > 0 && $moduleCompleted >= $moduleLessonTotal
+                ? 'completed'
+                : ($moduleCompleted > 0 ? 'in_progress' : 'pending');
+
+            $sourceStates[$module->id] = [
+                'status' => $sourceStatus,
+                'completed' => $moduleCompleted,
+                'total' => $moduleLessonTotal,
+                'questions_total' => (int) $module->lessons->sum('questions_count'),
+            ];
+
+            if ($module->notebook_id) {
+                if (! isset($notebookStats[$module->notebook_id])) {
+                    $notebookStats[$module->notebook_id] = [
+                        'sources_count' => 0,
+                        'completed_sources' => 0,
+                    ];
+                }
+                $notebookStats[$module->notebook_id]['sources_count']++;
+                if ($sourceStatus === 'completed') {
+                    $notebookStats[$module->notebook_id]['completed_sources']++;
+                }
             }
 
             $claimed = $user ? Cache::has($this->checkpointCacheKey($user->id, $module->id)) : false;
@@ -187,6 +229,8 @@ class LearningPath extends Component
         return view('livewire.learning-path', [
             'modules' => $modules,
             'lessonStates' => $lessonStates,
+            'sourceStates' => $sourceStates,
+            'notebookStats' => $notebookStats,
             'checkpointStates' => $checkpointStates,
             'dueQuestionsCount' => $dueQuestionsCount,
             'activeLesson' => $activeLesson,

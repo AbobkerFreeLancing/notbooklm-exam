@@ -7,6 +7,7 @@ use App\Models\Lesson;
 use App\Models\Module;
 use App\Services\GeminiCurriculumService;
 use App\Services\LectureImportService;
+use App\Services\NotebookBundleImportService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -51,6 +52,28 @@ class LectureImport extends Component
     public bool $useGeminiGeneration = true;
 
     public string $extractedSourceText = '';
+
+    public string $importMode = 'single';
+
+    public string $bundleNotebookTitle = '';
+
+    public string $bundleNotebookRef = '';
+
+    public string $bundleSummaryText = '';
+
+    public string $bundleSourcesInput = '';
+
+    /** @var array<int, mixed> */
+    public array $bundleFiles = [];
+
+    public int $bundleLessonsPerSource = 1;
+
+    public string $bundleFocusAngle = 'exam_scenarios';
+
+    public string $bundleDifficulty = 'intermediate';
+
+    /** @var array<int, array<string, mixed>> */
+    public array $importedBundlePreview = [];
 
     /** @var array<int, array{index: int, title: string, content: string}> */
     public array $chunks = [];
@@ -211,6 +234,66 @@ class LectureImport extends Component
             $this->reset(['lectureText', 'pdfFile', 'hasExtracted', 'chunks', 'draftTerms', 'draftQuestions']);
         } catch (Throwable $e) {
             $this->errorMessage = 'تعذر توليد مسار الدفتر: '.$e->getMessage();
+        }
+    }
+
+    public function switchImportMode(string $mode): void
+    {
+        $this->importMode = in_array($mode, ['single', 'bundle'], true) ? $mode : 'single';
+        $this->reset(['statusMessage', 'errorMessage']);
+    }
+
+    public function importNotebookBundle(NotebookBundleImportService $bundleService): void
+    {
+        $this->reset(['statusMessage', 'errorMessage', 'savedLessonId', 'importedBundlePreview']);
+
+        $this->validate([
+            'bundleNotebookTitle' => ['required', 'string', 'max:255'],
+            'bundleNotebookRef' => ['nullable', 'string', 'max:255'],
+            'bundleSummaryText' => ['nullable', 'string'],
+            'bundleSourcesInput' => ['nullable', 'string'],
+            'bundleFiles' => ['nullable', 'array'],
+            'bundleFiles.*' => ['file', 'max:15360'],
+            'bundleLessonsPerSource' => ['required', 'integer', 'min:1', 'max:3'],
+        ]);
+
+        try {
+            $result = $bundleService->importBundle(
+                notebookTitle: $this->bundleNotebookTitle,
+                summaryText: $this->bundleSummaryText,
+                sourcesInput: $this->bundleSourcesInput,
+                uploadedFiles: $this->bundleFiles,
+                notebookRef: $this->bundleNotebookRef !== '' ? $this->bundleNotebookRef : null,
+                focusAngle: $this->bundleFocusAngle,
+                difficulty: $this->bundleDifficulty,
+                lessonsPerSource: $this->bundleLessonsPerSource,
+            );
+
+            $this->importedBundlePreview = array_map(fn (Module $mod): array => [
+                'id' => $mod->id,
+                'source_order' => $mod->source_order,
+                'source_name' => $mod->source_name,
+                'source_type' => $mod->source_type,
+                'lessons_count' => $mod->lessons->count(),
+            ], $result['modules']);
+
+            $firstModule = $result['modules'][0] ?? null;
+            $this->savedLessonId = $firstModule?->lessons->first()?->id;
+
+            $engine = $result['used_gemini'] ? 'Gemini API' : 'المولّد الذكي المحلي (Fallback)';
+            $this->statusMessage = sprintf(
+                'تم استيراد دفتر «%s» وتقسيمه إلى %d مصادر مستقلة (%d دروس و%d أسئلة و%d مصطلحات) عبر %s.',
+                $result['notebook']->title,
+                count($result['modules']),
+                $result['lessons_saved'],
+                $result['questions_saved'],
+                $result['terms_saved'],
+                $engine,
+            );
+
+            $this->reset(['bundleSummaryText', 'bundleSourcesInput', 'bundleFiles']);
+        } catch (Throwable $e) {
+            $this->errorMessage = 'تعذر استيراد الدفتر وتقسيم المصادر: '.$e->getMessage();
         }
     }
 

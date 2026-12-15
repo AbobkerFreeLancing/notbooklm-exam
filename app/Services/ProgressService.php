@@ -89,6 +89,21 @@ class ProgressService
                 $lockedUser->longest_streak = max($lockedUser->longest_streak, $lockedUser->current_streak);
                 $lockedUser->last_activity_date = $targetDay->toDateString();
                 $lockedUser->save();
+
+                if ($lesson->module) {
+                    $moduleLessonIds = $lesson->module->lessons()->where('is_published', true)->pluck('id');
+                    $completedInModule = UserLessonProgress::query()
+                        ->where('user_id', $lockedUser->id)
+                        ->whereIn('lesson_id', $moduleLessonIds)
+                        ->where('status', LessonStatus::Completed)
+                        ->count();
+
+                    $newSourceStatus = $moduleLessonIds->isNotEmpty() && $completedInModule >= $moduleLessonIds->count()
+                        ? 'completed'
+                        : 'in_progress';
+
+                    $lesson->module->update(['source_status' => $newSourceStatus]);
+                }
             }
 
             return [

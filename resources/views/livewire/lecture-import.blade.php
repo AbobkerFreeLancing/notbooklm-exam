@@ -24,6 +24,121 @@
         </div>
     @endif
 
+    {{-- Mode Selector: Single Lecture vs Full Source-Segmented Notebook Bundle --}}
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-2 inline-flex flex-wrap gap-2 shadow-2xs">
+        <button
+            type="button"
+            wire:click="switchImportMode('single')"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer {{ $importMode === 'single' ? 'bg-[#5E4AE3] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100' }}"
+        >
+            استيراد محاضرة / درس واحد
+        </button>
+        <button
+            type="button"
+            wire:click="switchImportMode('bundle')"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer {{ $importMode === 'bundle' ? 'bg-[#5E4AE3] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100' }}"
+        >
+            استيراد دفتر كامل وتقسيمه حسب المصادر
+        </button>
+    </div>
+
+    @if($importMode === 'bundle')
+        {{-- Source-Segmented Notebook Bundle Import --}}
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5 shadow-xs">
+            <div class="space-y-1">
+                <h2 class="text-base font-extrabold text-slate-900">استيراد دفتر NotebookLM كامل وتقسيمه حسب المصادر</h2>
+                <p class="text-xs text-slate-500">أدخل عنوان الدفتر وقائمة المصادر (مثل PDF و PPTX وملفات المحاضرات) أو ارفع عدة ملفات دفعة واحدة، ليقوم النظام بإنشاء وحدة ومسار مستقل لكل مصدر.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">عنوان الدفتر (Notebook Title)</label>
+                    <input type="text" wire:model="bundleNotebookTitle" placeholder="مثال: نظام إدارة قواعد البيانات (DBMS)" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-bold bg-[#F8F9FB]">
+                    @error('bundleNotebookTitle') <p class="text-xs text-[#B91C1C] font-semibold mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">مرجع الدفتر (اختياري)</label>
+                    <input type="text" wire:model="bundleNotebookRef" dir="ltr" placeholder="e.g. notebooklm://dbms-midterm-bundle" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-tech bg-[#F8F9FB]">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">ملخص الدفتر العام أو نصوص الشرح</label>
+                    <textarea
+                        wire:model="bundleSummaryText"
+                        rows="6"
+                        dir="ltr"
+                        placeholder="Paste the overall NotebookLM study summary covering all sources..."
+                        class="w-full rounded-xl border border-slate-200 focus:border-[#5E4AE3] focus:outline-none p-3.5 text-xs sm:text-sm font-tech bg-[#F8F9FB]"
+                    ></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">قائمة المصادر أو فواصل المحتوى (مصدر في كل سطر أو === Source ===)</label>
+                    <textarea
+                        wire:model="bundleSourcesInput"
+                        rows="6"
+                        dir="ltr"
+                        placeholder="ch1_نسخة (1).pdf&#10;ch2_نسخة (1).pdf&#10;Lec07.pptx&#10;المحاضرة الثالثة.pdf"
+                        class="w-full rounded-xl border border-slate-200 focus:border-[#5E4AE3] focus:outline-none p-3.5 text-xs sm:text-sm font-tech bg-[#F8F9FB]"
+                    ></textarea>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">أو رفع عدة ملفات دفعة واحدة (PDF / PPTX / TXT)</label>
+                    <input
+                        type="file"
+                        wire:model="bundleFiles"
+                        multiple
+                        class="w-full rounded-xl border border-dashed border-slate-300 bg-[#F8F9FB] p-2.5 text-xs font-semibold text-slate-600 file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#EEF2FF] file:text-[#5E4AE3] file:font-bold"
+                    >
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">زاوية التركيز</label>
+                    <select wire:model="bundleFocusAngle" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold bg-[#F8F9FB]">
+                        @foreach(\App\Services\GeminiCurriculumService::FOCUS_ANGLES as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">دروس لكل مصدر</label>
+                    <input type="number" wire:model="bundleLessonsPerSource" min="1" max="3" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-tech bg-[#F8F9FB]">
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button
+                    type="button"
+                    wire:click="importNotebookBundle"
+                    wire:loading.attr="disabled"
+                    class="px-6 py-2.5 rounded-xl bg-[#5E4AE3] hover:bg-[#4F46E5] text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"
+                >
+                    <span wire:loading.remove wire:target="importNotebookBundle">استيراد الدفتر وتقسيم المصادر تلقائياً</span>
+                    <span wire:loading wire:target="importNotebookBundle">جاري تقسيم المصادر وتوليد المسار...</span>
+                </button>
+            </div>
+
+            @if($importedBundlePreview !== [])
+                <div class="pt-4 border-t border-slate-200 space-y-3">
+                    <h3 class="text-xs font-extrabold text-slate-700">المصادر التي تم تقسيمها في المسار ({{ count($importedBundlePreview) }}):</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        @foreach($importedBundlePreview as $item)
+                            <div class="rounded-xl bg-[#F8F9FB] border border-slate-200/90 p-3 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-900 truncate" dir="ltr">{{ $item['source_name'] }}</p>
+                                    <p class="text-[11px] text-slate-500">مصدر #{{ $item['source_order'] }} &bull; {{ $item['lessons_count'] }} مراحل</p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#5E4AE3] text-[10px] font-bold font-tech shrink-0">{{ $item['source_type'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </section>
+    @else
     {{-- Step 1: Upload PDF / Paste Text & Target Module --}}
     <section class="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-5 shadow-xs">
         <h2 class="text-base font-extrabold text-slate-900">1. مصدر المحاضرة والوحدة المستهدفة</h2>
@@ -286,6 +401,7 @@
                 </div>
             </div>
         </section>
+    @endif
     @endif
 
     {{-- Draft Lessons Queue --}}
