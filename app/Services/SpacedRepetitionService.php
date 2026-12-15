@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class SpacedRepetitionService
 {
@@ -71,6 +72,29 @@ class SpacedRepetitionService
             'ease_factor' => $nextEaseFactor,
             'next_review_at' => $reviewedAt->addDays($nextInterval),
         ];
+    }
+
+    /**
+     * Record a review using an SM-2 quality score (0 to 5).
+     */
+    public function recordQuality(
+        User $user,
+        Term $term,
+        int $quality,
+        ?CarbonInterface $now = null,
+    ): SpacedRepetition {
+        if ($quality < 0 || $quality > 5) {
+            throw new InvalidArgumentException('SM-2 quality must be between 0 and 5.');
+        }
+
+        $rating = match (true) {
+            $quality < 3 => ReviewRating::Again,
+            $quality === 3 => ReviewRating::Hard,
+            $quality === 4 => ReviewRating::Good,
+            default => ReviewRating::Easy,
+        };
+
+        return $this->recordReview($user, $term, $rating, $now);
     }
 
     /**

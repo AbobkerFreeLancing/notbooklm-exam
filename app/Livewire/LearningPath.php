@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Enums\LessonStatus;
+use App\Models\Module;
+use App\Models\UserLessonProgress;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+#[Title('المسار التعليمي — DataLingo')]
+class LearningPath extends Component
+{
+    public function render(): View
+    {
+        $user = Auth::user();
+
+        $modules = Module::query()
+            ->where('is_published', true)
+            ->orderBy('order_index')
+            ->with(['lessons' => fn ($q) => $q->orderBy('order_index')])
+            ->get();
+
+        $progressMap = $user
+            ? UserLessonProgress::query()
+                ->where('user_id', $user->id)
+                ->get()
+                ->keyBy('lesson_id')
+            : collect();
+
+        $firstLessonId = $modules->first()?->lessons->first()?->id;
+
+        if ($user && $firstLessonId && $progressMap->isEmpty()) {
+            $unlockedFirst = UserLessonProgress::query()->create([
+                'user_id' => $user->id,
+                'lesson_id' => $firstLessonId,
+                'status' => LessonStatus::Unlocked,
+                'score_percentage' => 0,
+                'attempts' => 0,
+            ]);
+            $progressMap->put($firstLessonId, $unlockedFirst);
+        }
+
+        $lessonStates = [];
+        foreach ($modules as $module) {
+            foreach ($module->lessons as $lesson) {
+                /** @var UserLessonProgress|null $progress */
+                $progress = $progressMap->get($lesson->id);
+                $status = $progress?->status ?? ($lesson->id === $firstLessonId ? LessonStatus::Unlocked : LessonStatus::Locked);
+
+                $lessonStates[$lesson->id] = [
+                    'status' => $status->value,
+                    'score' => $progress?->score_percentage ?? 0,
+                ];
+            }
+        }
+
+        return view('livewire.learning-path', [
+            'modules' => $modules,
+            'lessonStates' => $lessonStates,
+        ]);
+    }
+}

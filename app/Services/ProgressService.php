@@ -15,7 +15,7 @@ use InvalidArgumentException;
 
 class ProgressService
 {
-    public const int PASSING_SCORE_PERCENTAGE = 60;
+    public const int PASSING_SCORE_PERCENTAGE = 70;
 
     /**
      * Validate and update the user's streak against the given day using available streak freezes.
