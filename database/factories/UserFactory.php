@@ -31,11 +31,14 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'total_xp' => 0,
+            'level' => 1,
             'current_streak' => 0,
             'longest_streak' => 0,
             'streak_freezes' => 0,
             'last_activity_date' => null,
             'daily_goal_xp' => 50,
+            'hearts' => 5,
+            'hearts_updated_at' => null,
         ];
     }
 

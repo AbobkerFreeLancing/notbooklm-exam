@@ -16,11 +16,14 @@ use Illuminate\Notifications\Notifiable;
     'email',
     'password',
     'total_xp',
+    'level',
     'current_streak',
     'longest_streak',
     'streak_freezes',
     'last_activity_date',
     'daily_goal_xp',
+    'hearts',
+    'hearts_updated_at',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -39,11 +42,14 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'total_xp' => 'integer',
+            'level' => 'integer',
             'current_streak' => 'integer',
             'longest_streak' => 'integer',
             'streak_freezes' => 'integer',
             'last_activity_date' => 'date',
             'daily_goal_xp' => 'integer',
+            'hearts' => 'integer',
+            'hearts_updated_at' => 'datetime',
         ];
     }
 

@@ -2,7 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Models\SpacedRepetition;
+use App\Services\SpacedRepetitionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
@@ -12,17 +12,17 @@ class ReviewBadge extends Component
 {
     public int $dueCount = 0;
 
-    public function mount(): void
+    public function mount(SpacedRepetitionService $spacedRepetitionService): void
     {
-        $this->refreshCount();
+        $this->refreshCount($spacedRepetitionService);
     }
 
     #[On('stats-updated')]
-    public function refreshCount(): void
+    public function refreshCount(SpacedRepetitionService $spacedRepetitionService): void
     {
-        $userId = Auth::id();
-        $this->dueCount = $userId
-            ? SpacedRepetition::query()->where('user_id', $userId)->dueForReview()->count()
+        $user = Auth::user();
+        $this->dueCount = $user
+            ? $spacedRepetitionService->getDueQuestions($user, 100)->count()
             : 0;
     }
 

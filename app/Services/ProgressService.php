@@ -85,6 +85,7 @@ class ProgressService
                 }
 
                 $lockedUser->total_xp += $xpAwarded;
+                $lockedUser->level = max(1, 1 + intdiv($lockedUser->total_xp, GamificationService::XP_PER_LEVEL));
                 $lockedUser->longest_streak = max($lockedUser->longest_streak, $lockedUser->current_streak);
                 $lockedUser->last_activity_date = $targetDay->toDateString();
                 $lockedUser->save();

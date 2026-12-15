@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\LessonStatus;
 use App\Models\Module;
 use App\Models\UserLessonProgress;
+use App\Services\SpacedRepetitionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -15,9 +16,12 @@ use Livewire\Component;
 #[Title('المسار التعليمي — DataLingo')]
 class LearningPath extends Component
 {
-    public function render(): View
+    public function render(SpacedRepetitionService $spacedRepetitionService): View
     {
         $user = Auth::user();
+        $dueQuestionsCount = $user
+            ? $spacedRepetitionService->getDueQuestions($user, 100)->count()
+            : 0;
 
         $modules = Module::query()
             ->where('is_published', true)
@@ -62,6 +66,7 @@ class LearningPath extends Component
         return view('livewire.learning-path', [
             'modules' => $modules,
             'lessonStates' => $lessonStates,
+            'dueQuestionsCount' => $dueQuestionsCount,
         ]);
     }
 }

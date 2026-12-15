@@ -88,10 +88,12 @@ class DatabaseCourseSeeder extends Seeder
                 'name' => 'Student Tester',
                 'password' => Hash::make('password'),
                 'total_xp' => 0,
+                'level' => 1,
                 'current_streak' => 0,
                 'longest_streak' => 0,
                 'streak_freezes' => 1,
                 'daily_goal_xp' => 50,
+                'hearts' => 5,
             ],
         );
 
@@ -169,8 +171,8 @@ class DatabaseCourseSeeder extends Seeder
                 ],
                 'lessons' => [
                     [
-                        'title' => 'Client-Server & Tiers',
-                        'title_ar' => 'العميل والخادم والطبقات',
+                        'title' => 'Two-tier vs Three-tier Architecture',
+                        'title_ar' => 'المعمارية ثنائية وثلاثية الطبقات',
                         'xp_reward' => 20,
                         'questions' => [
                             [
@@ -302,8 +304,8 @@ class DatabaseCourseSeeder extends Seeder
                 ],
                 'lessons' => [
                     [
-                        'title' => 'Roles & Responsibilities',
-                        'title_ar' => 'الأدوار والمسؤوليات',
+                        'title' => 'Database Users & DBA Responsibilities',
+                        'title_ar' => 'مستخدمو قواعد البيانات ومسؤوليات مدير النظام',
                         'xp_reward' => 20,
                         'questions' => [
                             [
@@ -482,8 +484,8 @@ class DatabaseCourseSeeder extends Seeder
                         ],
                     ],
                     [
-                        'title' => 'Evolution & Relational Model',
-                        'title_ar' => 'تطور الأنظمة والنموذج العلائقي',
+                        'title' => 'History of Database Systems',
+                        'title_ar' => 'تاريخ نظم قواعد البيانات والنموذج العلائقي',
                         'xp_reward' => 30,
                         'questions' => [
                             [

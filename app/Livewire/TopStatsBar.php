@@ -14,6 +14,10 @@ class TopStatsBar extends Component
 
     public int $totalXp = 0;
 
+    public int $level = 1;
+
+    public int $hearts = 5;
+
     public int $dailyXpEarned = 0;
 
     public int $dailyGoalXp = 50;
@@ -37,6 +41,8 @@ class TopStatsBar extends Component
 
         $this->currentStreak = $status['current_streak'];
         $this->totalXp = $status['total_xp'];
+        $this->level = $user->fresh()?->level ?? 1;
+        $this->hearts = $user->fresh()?->hearts ?? 5;
         $this->dailyXpEarned = $status['daily_xp_earned'];
         $this->dailyGoalXp = max(1, $status['daily_goal_xp']);
         $this->dailyGoalMet = $status['daily_goal_met'];

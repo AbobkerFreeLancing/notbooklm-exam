@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\ReviewRating;
+use App\Models\Question;
 use App\Models\Term;
 use App\Models\User;
 use App\Services\SpacedRepetitionService;
@@ -89,5 +90,29 @@ class SpacedRepetitionServiceTest extends TestCase
         $this->assertTrue($dueList->contains('id', $unseenTerm->id));
         $this->assertFalse($dueList->contains('id', $futureTerm->id));
         $this->assertSame($dueTerm->id, $dueList->first()->id);
+    }
+
+    public function test_numeric_rating_scale_and_get_due_questions(): void
+    {
+        $user = User::factory()->create();
+        $now = Carbon::parse('2026-12-15 10:00:00');
+
+        $dueTerm = Term::factory()->create(['english_term' => 'Concurrency control']);
+        $futureTerm = Term::factory()->create(['english_term' => 'Relational model']);
+
+        $dueQuestion = Question::factory()->create(['term_id' => $dueTerm->id]);
+        $futureQuestion = Question::factory()->create(['term_id' => $futureTerm->id]);
+
+        // 1=Again, 2=Hard, 3=Good, 4=Easy
+        $againCard = $this->service->recordReview($user, $dueTerm, 1, $now->copy()->subHour());
+        $this->assertSame(0, $againCard->repetitions);
+
+        $easyCard = $this->service->recordReview($user, $futureTerm, 4, $now);
+        $this->assertSame(4, $easyCard->interval);
+
+        $dueQuestions = $this->service->getDueQuestions($user, 10, $now);
+        $this->assertCount(1, $dueQuestions);
+        $this->assertTrue($dueQuestions->contains('id', $dueQuestion->id));
+        $this->assertFalse($dueQuestions->contains('id', $futureQuestion->id));
     }
 }

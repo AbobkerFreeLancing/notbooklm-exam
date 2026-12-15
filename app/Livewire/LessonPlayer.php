@@ -51,16 +51,35 @@ class LessonPlayer extends Component
     /** @var array<int, bool> */
     public array $questionResults = [];
 
-    public function mount(Lesson $lesson): void
+    public function mount(Lesson $lesson, GamificationService $gamificationService): void
     {
         $this->lesson = $lesson->load(['module', 'questions.term']);
+
+        if ($user = Auth::user()) {
+            $rechargedUser = $gamificationService->rechargeHearts($user);
+            $this->hearts = max(0, min(GamificationService::MAX_HEARTS, $rechargedUser->hearts));
+            if ($this->hearts <= 0) {
+                $this->failedOutOfHearts = true;
+            }
+        }
+
         $this->loadQuestions();
     }
 
-    public function retry(): void
+    public function retry(GamificationService $gamificationService): void
     {
         $this->currentIndex = 0;
-        $this->hearts = 5;
+        if ($user = Auth::user()) {
+            $rechargedUser = $gamificationService->rechargeHearts($user);
+            if ($rechargedUser->hearts <= 0) {
+                $rechargedUser->hearts = GamificationService::MAX_HEARTS;
+                $rechargedUser->hearts_updated_at = null;
+                $rechargedUser->save();
+            }
+            $this->hearts = $rechargedUser->hearts;
+        } else {
+            $this->hearts = GamificationService::MAX_HEARTS;
+        }
         $this->correctCount = 0;
         $this->completed = false;
         $this->failedOutOfHearts = false;
@@ -96,7 +115,7 @@ class LessonPlayer extends Component
         array_splice($this->selectedWordIndices, $position, 1);
     }
 
-    public function checkAnswer(): void
+    public function checkAnswer(GamificationService $gamificationService): void
     {
         if ($this->checked || ! isset($this->questions[$this->currentIndex])) {
             return;
@@ -119,7 +138,12 @@ class LessonPlayer extends Component
         if ($this->isCorrect) {
             $this->correctCount++;
         } else {
-            $this->hearts = max(0, $this->hearts - 1);
+            if ($user = Auth::user()) {
+                $updatedUser = $gamificationService->loseHeart($user);
+                $this->hearts = $updatedUser->hearts;
+            } else {
+                $this->hearts = max(0, $this->hearts - 1);
+            }
         }
 
         $this->dispatch('feedback-tone', isCorrect: $this->isCorrect);
