@@ -13,13 +13,14 @@ use Illuminate\Http\Response;
 class QuestionController extends Controller
 {
     /**
-     * Display a listing of questions with optional type and lesson filters.
+     * Display a listing of questions with optional lesson and type filters.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
         $questions = Question::query()
+            ->when($request->filled('lesson_id'), fn ($q) => $q->where('lesson_id', $request->integer('lesson_id')))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->value()))
-            ->when($request->filled('lesson_key'), fn ($q) => $q->where('lesson_key', $request->string('lesson_key')->value()))
+            ->orderBy('order_index')
             ->orderBy('id')
             ->paginate($request->integer('per_page', 15));
 

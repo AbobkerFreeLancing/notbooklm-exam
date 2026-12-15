@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Lesson;
+use App\Models\Module;
 use App\Models\Question;
+use App\Models\Term;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -11,103 +14,136 @@ class QuestionAndReviewApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_can_create_and_validate_all_four_question_types(): void
+    public function test_can_fetch_modules_lessons_and_manage_all_four_question_types(): void
     {
+        $module = Module::factory()->create([
+            'title' => 'Database Architecture',
+            'title_ar' => 'بنية قواعد البيانات',
+            'order_index' => 1,
+        ]);
+        $lesson = Lesson::factory()->create([
+            'module_id' => $module->id,
+            'title' => 'Storage & Indexing',
+            'title_ar' => 'التخزين والفهرسة',
+            'order_index' => 1,
+        ]);
+        $term = Term::factory()->create([
+            'module_id' => $module->id,
+            'english_term' => 'Concurrency Control',
+            'arabic_translation' => 'التحكم في التزامن',
+        ]);
+
         $multipleChoice = $this->postJson('/api/questions', [
+            'lesson_id' => $lesson->id,
+            'term_id' => $term->id,
             'type' => 'multiple_choice',
-            'lesson_key' => 'basics-1',
-            'xp_value' => 10,
-            'payload' => [
-                'question_text' => 'What does "شكرًا" mean?',
-                'options' => ['Hello', 'Thank you', 'Goodbye'],
-                'correct_index' => 1,
-            ],
+            'prompt' => 'What does "Concurrency Control" mean?',
+            'options' => ['التحكم في التزامن', 'فهرسة البيانات', 'نسخ احتياطي'],
+            'correct_answer' => 'التحكم في التزامن',
+            'hint' => 'Think about concurrent transactions.',
+            'order_index' => 1,
         ]);
         $multipleChoice->assertCreated()->assertJsonPath('data.type', 'multiple_choice');
 
         $translation = $this->postJson('/api/questions', [
+            'lesson_id' => $lesson->id,
             'type' => 'translation',
-            'lesson_key' => 'basics-1',
-            'payload' => [
-                'source_text' => 'Good evening',
-                'target_text' => 'مساء الخير',
-                'phonetic_hints' => 'masa al-khayr',
-            ],
+            'prompt' => 'Translate: Transaction Management',
+            'correct_answer' => 'إدارة المعاملات',
+            'hint' => 'idarah al-muamalat',
+            'order_index' => 2,
         ]);
-        $translation->assertCreated()->assertJsonPath('data.payload.phonetic_hints', 'masa al-khayr');
+        $translation->assertCreated()->assertJsonPath('data.type', 'translation');
 
-        $fillInBlank = $this->postJson('/api/questions', [
-            'type' => 'fill_in_blank',
-            'lesson_key' => 'basics-2',
-            'payload' => [
-                'text_with_placeholders' => 'I ___ water and ___ bread.',
-                'target_words' => ['drink', 'eat'],
-            ],
+        $fillBlank = $this->postJson('/api/questions', [
+            'lesson_id' => $lesson->id,
+            'type' => 'fill_blank',
+            'prompt' => 'A ___ ensures ___ across operations.',
+            'options' => ['transaction', 'atomicity', 'index'],
+            'correct_answer' => ['transaction', 'atomicity'],
+            'order_index' => 3,
         ]);
-        $fillInBlank->assertCreated()->assertJsonPath('data.payload.target_words.0', 'drink');
+        $fillBlank->assertCreated()->assertJsonPath('data.type', 'fill_blank');
 
         $listening = $this->postJson('/api/questions', [
+            'lesson_id' => $lesson->id,
             'type' => 'listening',
-            'lesson_key' => 'basics-2',
-            'payload' => [
-                'audio_url' => 'https://cdn.example.com/audio/lesson1.mp3',
-                'transcription_target' => 'أهلا وسهلا',
-            ],
+            'prompt' => 'Listen and transcribe the Arabic phrase.',
+            'correct_answer' => 'بنية قواعد البيانات',
+            'audio_url' => 'https://cdn.example.com/audio/db.mp3',
+            'order_index' => 4,
         ]);
         $listening->assertCreated()->assertJsonPath('data.type', 'listening');
 
-        // Invalid correct_index out of bounds
+        // Validation failure when listening question misses audio_url
         $this->postJson('/api/questions', [
-            'type' => 'multiple_choice',
-            'payload' => [
-                'question_text' => 'Invalid?',
-                'options' => ['A', 'B'],
-                'correct_index' => 5,
-            ],
-        ])->assertUnprocessable()->assertJsonValidationErrors(['payload.correct_index']);
+            'lesson_id' => $lesson->id,
+            'type' => 'listening',
+            'prompt' => 'Missing audio URL',
+            'correct_answer' => 'اختبار',
+            'order_index' => 5,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['audio_url']);
 
-        // Filter by type
+        $this->getJson('/api/modules')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.lessons.0.id', $lesson->id)
+            ->assertJsonPath('data.0.terms.0.id', $term->id);
+
+        $this->getJson("/api/lessons/{$lesson->id}")
+            ->assertOk()
+            ->assertJsonCount(4, 'data.questions');
+
         $this->getJson('/api/questions?type=translation')
             ->assertOk()
             ->assertJsonCount(1, 'data');
 
-        // Partial update & delete
         $id = $multipleChoice->json('data.id');
-        $this->patchJson("/api/questions/{$id}", ['difficulty' => 3])
+        $this->patchJson("/api/questions/{$id}", ['hint' => 'Updated hint'])
             ->assertOk()
-            ->assertJsonPath('data.difficulty', 3);
+            ->assertJsonPath('data.hint', 'Updated hint');
 
         $this->deleteJson("/api/questions/{$id}")->assertNoContent();
         $this->assertDatabaseMissing('questions', ['id' => $id]);
     }
 
-    public function test_review_endpoints_evaluate_answers_and_schedule_next_review(): void
+    public function test_review_endpoints_schedule_terms_and_evaluate_optional_question_answer(): void
     {
         $user = User::factory()->create();
+        $module = Module::factory()->create();
+        $lesson = Lesson::factory()->create(['module_id' => $module->id]);
+        $term = Term::factory()->create([
+            'module_id' => $module->id,
+            'english_term' => 'Transaction Management',
+            'arabic_translation' => 'إدارة المعاملات',
+        ]);
         $question = Question::factory()->translation(
-            sourceText: 'Thank you',
-            targetText: 'شكرا',
-            phoneticHints: 'shukran',
-        )->create();
+            prompt: 'Translate: Transaction Management',
+            correctAnswer: 'إدارة المعاملات',
+        )->create([
+            'lesson_id' => $lesson->id,
+            'term_id' => $term->id,
+        ]);
 
         $this->actingAs($user)
             ->getJson('/api/reviews/due')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $question->id);
+            ->assertJsonPath('data.0.id', $term->id);
 
         $this->actingAs($user)
-            ->postJson("/api/reviews/{$question->id}", [
+            ->postJson("/api/reviews/terms/{$term->id}", [
                 'rating' => 'good',
-                'answer' => 'شُكْرًا!',
+                'question_id' => $question->id,
+                'answer' => 'إِدَارَةُ المُعَامَلَاتِ!',
             ])
             ->assertOk()
+            ->assertJsonPath('data.term_id', $term->id)
             ->assertJsonPath('data.is_correct', true)
             ->assertJsonPath('data.rating', 'good')
             ->assertJsonPath('data.repetitions', 1)
             ->assertJsonPath('data.interval', 1);
 
-        // No longer due immediately after 'good' review
         $this->actingAs($user)
             ->getJson('/api/reviews/due')
             ->assertOk()

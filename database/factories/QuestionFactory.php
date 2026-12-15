@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\QuestionType;
+use App\Models\Lesson;
 use App\Models\Question;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,75 +20,72 @@ class QuestionFactory extends Factory
     public function definition(): array
     {
         return [
+            'lesson_id' => Lesson::factory(),
+            'term_id' => null,
             'type' => QuestionType::MultipleChoice,
-            'lesson_key' => 'lesson-'.$this->faker->numberBetween(1, 5),
-            'difficulty' => $this->faker->numberBetween(1, 3),
-            'xp_value' => 10,
-            'payload' => [
-                'question_text' => $this->faker->sentence().'?',
-                'options' => [
-                    $this->faker->word(),
-                    $this->faker->word(),
-                    $this->faker->word(),
-                    $this->faker->word(),
-                ],
-                'correct_index' => 0,
-            ],
+            'prompt' => 'What does "Concurrency Control" mean in Arabic?',
+            'options' => ['التحكم في التزامن', 'فهرسة البيانات', 'نسخ احتياطي', 'تجزئة الجدول'],
+            'correct_answer' => 'التحكم في التزامن',
+            'hint' => 'Think about multiple transactions running simultaneously.',
+            'audio_url' => null,
+            'order_index' => 1,
         ];
     }
 
-    public function multipleChoice(?string $questionText = null, ?array $options = null, int $correctIndex = 0): static
-    {
-        $resolvedOptions = $options ?? ['Option A', 'Option B', 'Option C', 'Option D'];
-
+    public function multipleChoice(
+        string $prompt = 'What does "Concurrency Control" mean?',
+        ?array $options = null,
+        string $correctAnswer = 'التحكم في التزامن',
+    ): static {
         return $this->state(fn (): array => [
             'type' => QuestionType::MultipleChoice,
-            'payload' => [
-                'question_text' => $questionText ?? $this->faker->sentence().'?',
-                'options' => $resolvedOptions,
-                'correct_index' => $correctIndex,
-            ],
+            'prompt' => $prompt,
+            'options' => $options ?? ['التحكم في التزامن', 'فهرسة البيانات', 'نسخ احتياطي', 'تجزئة الجدول'],
+            'correct_answer' => $correctAnswer,
+            'audio_url' => null,
         ]);
     }
 
     public function translation(
-        string $sourceText = 'Peace be upon you',
-        string $targetText = 'السلام عليكم',
-        ?string $phoneticHints = 'as-salamu alaykum',
+        string $prompt = 'Translate: Transaction Management',
+        string $correctAnswer = 'إدارة المعاملات',
+        ?string $hint = 'idarah al-muamalat',
     ): static {
         return $this->state(fn (): array => [
             'type' => QuestionType::Translation,
-            'payload' => [
-                'source_text' => $sourceText,
-                'target_text' => $targetText,
-                'phonetic_hints' => $phoneticHints,
-            ],
+            'prompt' => $prompt,
+            'options' => null,
+            'correct_answer' => $correctAnswer,
+            'hint' => $hint,
+            'audio_url' => null,
         ]);
     }
 
-    public function fillInBlank(
-        string $textWithPlaceholders = 'I ___ to the ___ every morning.',
-        array $targetWords = ['go', 'school'],
+    public function fillBlank(
+        string $prompt = 'A ___ ensures ___ across database operations.',
+        string|array $correctAnswer = ['transaction', 'atomicity'],
+        ?array $options = ['transaction', 'atomicity', 'index', 'schema'],
     ): static {
         return $this->state(fn (): array => [
-            'type' => QuestionType::FillInBlank,
-            'payload' => [
-                'text_with_placeholders' => $textWithPlaceholders,
-                'target_words' => $targetWords,
-            ],
+            'type' => QuestionType::FillBlank,
+            'prompt' => $prompt,
+            'options' => $options,
+            'correct_answer' => is_array($correctAnswer) ? json_encode($correctAnswer, JSON_THROW_ON_ERROR) : $correctAnswer,
+            'audio_url' => null,
         ]);
     }
 
     public function listening(
         ?string $audioUrl = null,
-        string $transcriptionTarget = 'صباح الخير',
+        string $correctAnswer = 'بنية قواعد البيانات',
+        string $prompt = 'Listen and type what you hear.',
     ): static {
         return $this->state(fn (): array => [
             'type' => QuestionType::Listening,
-            'payload' => [
-                'audio_url' => $audioUrl ?? $this->faker->url().'/audio.mp3',
-                'transcription_target' => $transcriptionTarget,
-            ],
+            'prompt' => $prompt,
+            'options' => null,
+            'correct_answer' => $correctAnswer,
+            'audio_url' => $audioUrl ?? $this->faker->url().'/audio.mp3',
         ]);
     }
 }

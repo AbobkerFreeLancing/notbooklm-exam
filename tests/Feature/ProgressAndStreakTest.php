@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\Question;
+use App\Enums\LessonStatus;
+use App\Models\DailyLog;
+use App\Models\Lesson;
+use App\Models\Module;
 use App\Models\User;
+use App\Models\UserLessonProgress;
 use App\Services\ProgressService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -21,59 +25,76 @@ class ProgressAndStreakTest extends TestCase
         $this->progressService = new ProgressService;
     }
 
-    public function test_daily_goal_and_xp_accumulate_and_reset_on_new_day(): void
+    public function test_completing_lessons_updates_user_xp_daily_logs_and_unlocks_next_lesson(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['daily_goal_xp' => 40]);
+        $module = Module::factory()->create(['order_index' => 1]);
+        $lesson1 = Lesson::factory()->create(['module_id' => $module->id, 'order_index' => 1, 'xp_reward' => 25]);
+        $lesson2 = Lesson::factory()->create(['module_id' => $module->id, 'order_index' => 2, 'xp_reward' => 20]);
+
         $day1 = Carbon::parse('2026-12-10');
         $day2 = Carbon::parse('2026-12-11');
 
-        $this->progressService->updateDailyGoal($user, 40);
-
-        $first = $this->progressService->completeLesson($user, 25, $day1);
+        $first = $this->progressService->completeLesson($user, $lesson1, 90, $day1);
+        $this->assertTrue($first['passed']);
+        $this->assertSame(25, $first['xp_awarded']);
         $this->assertSame(25, $first['daily_xp_earned']);
         $this->assertFalse($first['daily_goal_met']);
         $this->assertSame(1, $first['current_streak']);
+        $this->assertSame(LessonStatus::Completed, $first['lesson_progress']->status);
 
-        $second = $this->progressService->completeLesson($user, 20, $day1);
+        // Next lesson is automatically unlocked
+        $nextProgress = UserLessonProgress::query()
+            ->where('user_id', $user->id)
+            ->where('lesson_id', $lesson2->id)
+            ->first();
+        $this->assertNotNull($nextProgress);
+        $this->assertSame(LessonStatus::Unlocked, $nextProgress->status);
+
+        // Second lesson on same day meets the daily goal
+        $second = $this->progressService->completeLesson($user, $lesson2, 80, $day1);
         $this->assertSame(45, $second['daily_xp_earned']);
         $this->assertTrue($second['daily_goal_met']);
         $this->assertSame(1, $second['current_streak']);
-        $this->assertSame(45, $second['progress']->total_xp);
-        $this->assertSame(2, $second['progress']->lessons_completed);
+        $this->assertSame(45, $second['total_xp']);
+        $this->assertSame(2, $second['daily_log']->lessons_completed);
 
-        $nextDay = $this->progressService->completeLesson($user, 15, $day2);
-        $this->assertSame(15, $nextDay['daily_xp_earned']);
+        // Next day creates a fresh DailyLog and increments streak
+        $nextDay = $this->progressService->completeLesson($user, $lesson1, 100, $day2);
+        $this->assertSame(25, $nextDay['daily_xp_earned']);
         $this->assertFalse($nextDay['daily_goal_met']);
         $this->assertSame(2, $nextDay['current_streak']);
         $this->assertSame(2, $nextDay['longest_streak']);
-        $this->assertSame(60, $nextDay['progress']->total_xp);
+        $this->assertSame(70, $nextDay['total_xp']);
+        $this->assertSame(2, DailyLog::query()->where('user_id', $user->id)->count());
     }
 
     public function test_streak_freeze_preserves_streak_across_missed_days_and_breaks_when_insufficient(): void
     {
         $user = User::factory()->create();
+        $lesson = Lesson::factory()->create(['xp_reward' => 20]);
+
         $day1 = Carbon::parse('2026-12-10');
         $day2 = Carbon::parse('2026-12-11');
-        $day4 = Carbon::parse('2026-12-13'); // Missed day 3 (1 missed day)
+        $day4 = Carbon::parse('2026-12-13'); // 1 missed day (day 3)
 
-        $this->progressService->completeLesson($user, 20, $day1);
-        $this->progressService->completeLesson($user, 20, $day2);
+        $this->progressService->completeLesson($user, $lesson, 100, $day1);
+        $this->progressService->completeLesson($user, $lesson, 100, $day2);
         $this->progressService->grantStreakFreezes($user, 1);
 
-        // Checking status on day 4 consumes 1 freeze and preserves streak of 2
         $status = $this->progressService->getStatus($user, $day4);
         $this->assertSame(2, $status['current_streak']);
         $this->assertSame(0, $status['streak_freezes']);
         $this->assertSame(1, $status['freezes_consumed']);
         $this->assertFalse($status['streak_broken']);
 
-        // Repeated status check on the same day must not break or re-consume
+        // Repeated status check on the same day must not re-consume or break
         $repeatStatus = $this->progressService->getStatus($user, $day4);
         $this->assertSame(2, $repeatStatus['current_streak']);
         $this->assertSame(0, $repeatStatus['freezes_consumed']);
 
         // Completing a lesson on day 4 increments preserved streak to 3
-        $resumed = $this->progressService->completeLesson($user, 20, $day4);
+        $resumed = $this->progressService->completeLesson($user, $lesson, 85, $day4);
         $this->assertSame(3, $resumed['current_streak']);
         $this->assertSame(3, $resumed['longest_streak']);
 
@@ -88,8 +109,7 @@ class ProgressAndStreakTest extends TestCase
     public function test_progress_endpoints_work_for_authenticated_user(): void
     {
         $user = User::factory()->create();
-        $q1 = Question::factory()->create(['xp_value' => 15]);
-        $q2 = Question::factory()->create(['xp_value' => 25]);
+        $lesson = Lesson::factory()->create(['xp_reward' => 40]);
 
         $this->getJson('/api/progress')->assertUnauthorized();
 
@@ -104,12 +124,12 @@ class ProgressAndStreakTest extends TestCase
             ->assertJsonPath('data.streak_freezes', 2);
 
         $this->actingAs($user)
-            ->postJson('/api/progress/lessons/complete', [
-                'question_ids' => [$q1->id, $q2->id],
-            ])
+            ->postJson("/api/lessons/{$lesson->id}/complete", ['score_percentage' => 95])
             ->assertOk()
+            ->assertJsonPath('data.passed', true)
             ->assertJsonPath('data.xp_awarded', 40)
             ->assertJsonPath('data.daily_goal_met', true)
-            ->assertJsonPath('data.current_streak', 1);
+            ->assertJsonPath('data.current_streak', 1)
+            ->assertJsonPath('data.status', 'completed');
     }
 }

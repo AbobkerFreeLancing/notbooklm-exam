@@ -2,8 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\LessonStatus;
+use App\Models\DailyLog;
+use App\Models\Lesson;
+use App\Models\Module;
 use App\Models\User;
-use App\Models\UserProgress;
+use App\Models\UserLessonProgress;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -11,51 +15,34 @@ use InvalidArgumentException;
 
 class ProgressService
 {
-    public const int DEFAULT_DAILY_GOAL_XP = 50;
-
-    public const int DEFAULT_LESSON_XP = 20;
+    public const int PASSING_SCORE_PERCENTAGE = 60;
 
     /**
-     * Retrieve or initialize the user's progress record.
-     */
-    public function getOrCreateProgress(User $user): UserProgress
-    {
-        return UserProgress::query()->firstOrCreate(
-            ['user_id' => $user->id],
-            [
-                'total_xp' => 0,
-                'daily_goal_xp' => self::DEFAULT_DAILY_GOAL_XP,
-                'daily_xp_earned' => 0,
-                'lessons_completed' => 0,
-                'current_streak' => 0,
-                'longest_streak' => 0,
-                'streak_freezes' => 0,
-            ],
-        );
-    }
-
-    /**
-     * Validate and update streak state against the current date using available streak freezes.
+     * Validate and update the user's streak against the given day using available streak freezes.
      *
-     * @return array{progress: UserProgress, freezes_consumed: int, streak_broken: bool}
+     * @return array{user: User, freezes_consumed: int, streak_broken: bool}
      */
     public function validateStreak(User $user, ?CarbonInterface $today = null): array
     {
         $targetDay = ($today ?? Carbon::today())->startOfDay();
 
         return DB::transaction(function () use ($user, $targetDay): array {
-            $progress = $this->lockOrCreateProgress($user);
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            return $this->applyStreakValidation($progress, $targetDay);
+            return $this->applyStreakValidation($lockedUser, $targetDay);
         });
     }
 
     /**
-     * Record a lesson completion, award XP, evaluate daily goal status, and update streaks.
+     * Record a lesson attempt, update user_lesson_progress, unlock next lesson on pass,
+     * award XP, update daily_logs, and maintain streaks.
      *
      * @return array{
-     *     progress: UserProgress,
+     *     lesson_progress: UserLessonProgress,
+     *     daily_log: DailyLog,
+     *     passed: bool,
      *     xp_awarded: int,
+     *     total_xp: int,
      *     daily_xp_earned: int,
      *     daily_goal_xp: int,
      *     daily_goal_met: bool,
@@ -68,45 +55,53 @@ class ProgressService
      */
     public function completeLesson(
         User $user,
-        int $xpEarned = self::DEFAULT_LESSON_XP,
+        Lesson $lesson,
+        int $scorePercentage = 100,
         ?CarbonInterface $today = null,
     ): array {
-        if ($xpEarned < 0) {
-            throw new InvalidArgumentException('Lesson XP cannot be negative.');
+        if ($scorePercentage < 0 || $scorePercentage > 100) {
+            throw new InvalidArgumentException('Score percentage must be between 0 and 100.');
         }
 
         $targetDay = ($today ?? Carbon::today())->startOfDay();
+        $passed = $scorePercentage >= self::PASSING_SCORE_PERCENTAGE;
+        $xpAwarded = $passed ? max(0, (int) $lesson->xp_reward) : 0;
 
-        return DB::transaction(function () use ($user, $xpEarned, $targetDay): array {
-            $progress = $this->lockOrCreateProgress($user);
-            $validation = $this->applyStreakValidation($progress, $targetDay);
+        return DB::transaction(function () use ($user, $lesson, $scorePercentage, $targetDay, $passed, $xpAwarded): array {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $validation = $this->applyStreakValidation($lockedUser, $targetDay);
 
-            $isNewActivityDay = ! $progress->last_activity_date
-                || ! $progress->last_activity_date->isSameDay($targetDay);
+            $lessonProgress = $this->recordLessonProgress($lockedUser, $lesson, $scorePercentage, $passed, $targetDay);
+            $dailyLog = $this->recordDailyLog($lockedUser, $xpAwarded, $passed, $targetDay);
 
-            if ($isNewActivityDay) {
-                $progress->daily_xp_earned = 0;
-                $progress->current_streak = $progress->current_streak + 1;
-            } elseif ($progress->current_streak === 0) {
-                $progress->current_streak = 1;
+            if ($passed) {
+                $isNewActivityDay = ! $lockedUser->last_activity_date
+                    || ! $lockedUser->last_activity_date->isSameDay($targetDay);
+
+                if ($isNewActivityDay) {
+                    $lockedUser->current_streak = $lockedUser->current_streak + 1;
+                } elseif ($lockedUser->current_streak === 0) {
+                    $lockedUser->current_streak = 1;
+                }
+
+                $lockedUser->total_xp += $xpAwarded;
+                $lockedUser->longest_streak = max($lockedUser->longest_streak, $lockedUser->current_streak);
+                $lockedUser->last_activity_date = $targetDay->toDateString();
+                $lockedUser->save();
             }
 
-            $progress->daily_xp_earned += $xpEarned;
-            $progress->total_xp += $xpEarned;
-            $progress->lessons_completed += 1;
-            $progress->longest_streak = max($progress->longest_streak, $progress->current_streak);
-            $progress->last_activity_date = $targetDay->toDateString();
-            $progress->save();
-
             return [
-                'progress' => $progress,
-                'xp_awarded' => $xpEarned,
-                'daily_xp_earned' => $progress->daily_xp_earned,
-                'daily_goal_xp' => $progress->daily_goal_xp,
-                'daily_goal_met' => $progress->isDailyGoalMet($targetDay),
-                'current_streak' => $progress->current_streak,
-                'longest_streak' => $progress->longest_streak,
-                'streak_freezes' => $progress->streak_freezes,
+                'lesson_progress' => $lessonProgress,
+                'daily_log' => $dailyLog,
+                'passed' => $passed,
+                'xp_awarded' => $xpAwarded,
+                'total_xp' => $lockedUser->total_xp,
+                'daily_xp_earned' => $dailyLog->xp_earned,
+                'daily_goal_xp' => $lockedUser->daily_goal_xp,
+                'daily_goal_met' => $dailyLog->goal_met,
+                'current_streak' => $lockedUser->current_streak,
+                'longest_streak' => $lockedUser->longest_streak,
+                'streak_freezes' => $lockedUser->streak_freezes,
                 'freezes_consumed' => $validation['freezes_consumed'],
                 'streak_broken' => $validation['streak_broken'],
             ];
@@ -114,119 +109,132 @@ class ProgressService
     }
 
     /**
-     * Update the user's daily XP target.
+     * Update the user's daily XP target and re-evaluate today's goal_met flag if a log exists.
      */
-    public function updateDailyGoal(User $user, int $dailyGoalXp): UserProgress
+    public function updateDailyGoal(User $user, int $dailyGoalXp, ?CarbonInterface $today = null): User
     {
         if ($dailyGoalXp < 1) {
             throw new InvalidArgumentException('Daily goal XP must be at least 1.');
         }
 
-        return DB::transaction(function () use ($user, $dailyGoalXp): UserProgress {
-            $progress = $this->lockOrCreateProgress($user);
-            $progress->daily_goal_xp = $dailyGoalXp;
-            $progress->save();
+        $targetDay = ($today ?? Carbon::today())->startOfDay();
 
-            return $progress;
+        return DB::transaction(function () use ($user, $dailyGoalXp, $targetDay): User {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $lockedUser->daily_goal_xp = $dailyGoalXp;
+            $lockedUser->save();
+
+            $todayLog = DailyLog::query()
+                ->where('user_id', $lockedUser->id)
+                ->whereDate('activity_date', $targetDay->toDateString())
+                ->first();
+
+            if ($todayLog) {
+                $todayLog->goal_met = $todayLog->xp_earned >= $dailyGoalXp;
+                $todayLog->save();
+            }
+
+            return $lockedUser;
         });
     }
 
     /**
      * Grant one or more streak freeze tokens to a user.
      */
-    public function grantStreakFreezes(User $user, int $count = 1): UserProgress
+    public function grantStreakFreezes(User $user, int $count = 1): User
     {
         if ($count < 1) {
             throw new InvalidArgumentException('Freeze count must be at least 1.');
         }
 
-        return DB::transaction(function () use ($user, $count): UserProgress {
-            $progress = $this->lockOrCreateProgress($user);
-            $progress->streak_freezes += $count;
-            $progress->save();
+        return DB::transaction(function () use ($user, $count): User {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $lockedUser->streak_freezes += $count;
+            $lockedUser->save();
 
-            return $progress;
+            return $lockedUser;
         });
     }
 
     /**
-     * Return a full snapshot of the user's daily goal and streak status after validation.
+     * Return a full snapshot of gamification stats, today's daily goal status, and recent daily logs.
      *
      * @return array{
      *     total_xp: int,
      *     daily_xp_earned: int,
      *     daily_goal_xp: int,
      *     daily_goal_met: bool,
-     *     lessons_completed: int,
+     *     lessons_completed_today: int,
      *     current_streak: int,
      *     longest_streak: int,
      *     streak_freezes: int,
      *     last_activity_date: string|null,
-     *     last_freeze_used_at: string|null,
      *     freezes_consumed: int,
-     *     streak_broken: bool
+     *     streak_broken: bool,
+     *     weekly_logs: array<int, array{activity_date: string, xp_earned: int, lessons_completed: int, goal_met: bool}>
      * }
      */
     public function getStatus(User $user, ?CarbonInterface $today = null): array
     {
         $targetDay = ($today ?? Carbon::today())->startOfDay();
         $validation = $this->validateStreak($user, $targetDay);
-        $progress = $validation['progress'];
+        $freshUser = $validation['user'];
 
-        return [
-            'total_xp' => $progress->total_xp,
-            'daily_xp_earned' => $progress->dailyXpForDate($targetDay),
-            'daily_goal_xp' => $progress->daily_goal_xp,
-            'daily_goal_met' => $progress->isDailyGoalMet($targetDay),
-            'lessons_completed' => $progress->lessons_completed,
-            'current_streak' => $progress->current_streak,
-            'longest_streak' => $progress->longest_streak,
-            'streak_freezes' => $progress->streak_freezes,
-            'last_activity_date' => $progress->last_activity_date?->toDateString(),
-            'last_freeze_used_at' => $progress->last_freeze_used_at?->toDateString(),
-            'freezes_consumed' => $validation['freezes_consumed'],
-            'streak_broken' => $validation['streak_broken'],
-        ];
-    }
-
-    private function lockOrCreateProgress(User $user): UserProgress
-    {
-        $progress = UserProgress::query()
-            ->where('user_id', $user->id)
-            ->lockForUpdate()
+        $todayLog = DailyLog::query()
+            ->where('user_id', $freshUser->id)
+            ->whereDate('activity_date', $targetDay->toDateString())
             ->first();
 
-        if ($progress) {
-            return $progress;
-        }
+        $weeklyLogs = DailyLog::query()
+            ->where('user_id', $freshUser->id)
+            ->whereDate('activity_date', '>=', $targetDay->copy()->subDays(6)->toDateString())
+            ->whereDate('activity_date', '<=', $targetDay->toDateString())
+            ->orderBy('activity_date')
+            ->get()
+            ->map(fn (DailyLog $log): array => [
+                'activity_date' => $log->activity_date->toDateString(),
+                'xp_earned' => $log->xp_earned,
+                'lessons_completed' => $log->lessons_completed,
+                'goal_met' => $log->goal_met,
+            ])
+            ->values()
+            ->all();
 
-        $this->getOrCreateProgress($user);
-
-        return UserProgress::query()
-            ->where('user_id', $user->id)
-            ->lockForUpdate()
-            ->firstOrFail();
+        return [
+            'total_xp' => $freshUser->total_xp,
+            'daily_xp_earned' => $todayLog?->xp_earned ?? 0,
+            'daily_goal_xp' => $freshUser->daily_goal_xp,
+            'daily_goal_met' => $todayLog?->goal_met ?? false,
+            'lessons_completed_today' => $todayLog?->lessons_completed ?? 0,
+            'current_streak' => $freshUser->current_streak,
+            'longest_streak' => $freshUser->longest_streak,
+            'streak_freezes' => $freshUser->streak_freezes,
+            'last_activity_date' => $freshUser->last_activity_date?->toDateString(),
+            'freezes_consumed' => $validation['freezes_consumed'],
+            'streak_broken' => $validation['streak_broken'],
+            'weekly_logs' => $weeklyLogs,
+        ];
     }
 
     /**
      * Validate missed days between last_activity_date and $targetDay, consuming freezes if sufficient.
      *
-     * @return array{progress: UserProgress, freezes_consumed: int, streak_broken: bool}
+     * @return array{user: User, freezes_consumed: int, streak_broken: bool}
      */
-    private function applyStreakValidation(UserProgress $progress, CarbonInterface $targetDay): array
+    private function applyStreakValidation(User $user, CarbonInterface $targetDay): array
     {
-        if (! $progress->last_activity_date || $progress->current_streak === 0) {
+        if (! $user->last_activity_date || $user->current_streak === 0) {
             return [
-                'progress' => $progress,
+                'user' => $user,
                 'freezes_consumed' => 0,
                 'streak_broken' => false,
             ];
         }
 
-        $lastActive = $progress->last_activity_date->copy()->startOfDay();
+        $lastActive = $user->last_activity_date->copy()->startOfDay();
         if ($lastActive->greaterThanOrEqualTo($targetDay)) {
             return [
-                'progress' => $progress,
+                'user' => $user,
                 'freezes_consumed' => 0,
                 'streak_broken' => false,
             ];
@@ -235,7 +243,7 @@ class ProgressService
         $daysSinceLastActivity = (int) $lastActive->diffInDays($targetDay);
         if ($daysSinceLastActivity <= 1) {
             return [
-                'progress' => $progress,
+                'user' => $user,
                 'freezes_consumed' => 0,
                 'streak_broken' => false,
             ];
@@ -243,30 +251,145 @@ class ProgressService
 
         $missedDays = $daysSinceLastActivity - 1;
 
-        if ($progress->streak_freezes >= $missedDays) {
+        if ($user->streak_freezes >= $missedDays) {
             $yesterday = $targetDay->copy()->subDay();
-            $progress->streak_freezes -= $missedDays;
-            $progress->last_freeze_used_at = $yesterday->toDateString();
+            $user->streak_freezes -= $missedDays;
             // Advance last_activity_date to yesterday so repeated checks today do not re-consume freezes.
-            $progress->last_activity_date = $yesterday->toDateString();
-            $progress->daily_xp_earned = 0;
-            $progress->save();
+            $user->last_activity_date = $yesterday->toDateString();
+            $user->save();
 
             return [
-                'progress' => $progress,
+                'user' => $user,
                 'freezes_consumed' => $missedDays,
                 'streak_broken' => false,
             ];
         }
 
-        $progress->current_streak = 0;
-        $progress->daily_xp_earned = 0;
-        $progress->save();
+        $user->current_streak = 0;
+        $user->save();
 
         return [
-            'progress' => $progress,
+            'user' => $user,
             'freezes_consumed' => 0,
             'streak_broken' => true,
         ];
+    }
+
+    private function recordLessonProgress(
+        User $user,
+        Lesson $lesson,
+        int $scorePercentage,
+        bool $passed,
+        CarbonInterface $targetDay,
+    ): UserLessonProgress {
+        $progress = UserLessonProgress::query()
+            ->where('user_id', $user->id)
+            ->where('lesson_id', $lesson->id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $progress) {
+            $progress = new UserLessonProgress([
+                'user_id' => $user->id,
+                'lesson_id' => $lesson->id,
+                'status' => LessonStatus::Unlocked,
+                'score_percentage' => 0,
+                'attempts' => 0,
+            ]);
+        }
+
+        $progress->attempts += 1;
+        $progress->score_percentage = $scorePercentage;
+
+        if ($passed) {
+            $progress->status = LessonStatus::Completed;
+            $progress->completed_at ??= $targetDay->copy()->setTimeFrom(Carbon::now());
+        } elseif ($progress->status === LessonStatus::Locked) {
+            $progress->status = LessonStatus::Unlocked;
+        }
+
+        $progress->save();
+
+        if ($passed) {
+            $this->unlockNextLesson($user, $lesson);
+        }
+
+        return $progress;
+    }
+
+    private function unlockNextLesson(User $user, Lesson $completedLesson): void
+    {
+        $nextLesson = Lesson::query()
+            ->where('module_id', $completedLesson->module_id)
+            ->where('order_index', '>', $completedLesson->order_index)
+            ->orderBy('order_index')
+            ->first();
+
+        if (! $nextLesson) {
+            $currentModule = Module::query()->find($completedLesson->module_id);
+            if ($currentModule) {
+                $nextModule = Module::query()
+                    ->where('is_published', true)
+                    ->where('order_index', '>', $currentModule->order_index)
+                    ->orderBy('order_index')
+                    ->first();
+
+                $nextLesson = $nextModule?->lessons()->first();
+            }
+        }
+
+        if (! $nextLesson) {
+            return;
+        }
+
+        $nextProgress = UserLessonProgress::query()
+            ->where('user_id', $user->id)
+            ->where('lesson_id', $nextLesson->id)
+            ->first();
+
+        if (! $nextProgress) {
+            UserLessonProgress::query()->create([
+                'user_id' => $user->id,
+                'lesson_id' => $nextLesson->id,
+                'status' => LessonStatus::Unlocked,
+                'score_percentage' => 0,
+                'attempts' => 0,
+            ]);
+        } elseif ($nextProgress->status === LessonStatus::Locked) {
+            $nextProgress->status = LessonStatus::Unlocked;
+            $nextProgress->save();
+        }
+    }
+
+    private function recordDailyLog(
+        User $user,
+        int $xpAwarded,
+        bool $passed,
+        CarbonInterface $targetDay,
+    ): DailyLog {
+        $dailyLog = DailyLog::query()
+            ->where('user_id', $user->id)
+            ->whereDate('activity_date', $targetDay->toDateString())
+            ->lockForUpdate()
+            ->first();
+
+        if (! $dailyLog) {
+            $dailyLog = new DailyLog([
+                'user_id' => $user->id,
+                'activity_date' => $targetDay->toDateString(),
+                'xp_earned' => 0,
+                'lessons_completed' => 0,
+                'goal_met' => false,
+            ]);
+        }
+
+        $dailyLog->xp_earned += $xpAwarded;
+        if ($passed) {
+            $dailyLog->lessons_completed += 1;
+        }
+        $dailyLog->goal_met = $dailyLog->xp_earned >= $user->daily_goal_xp;
+        $dailyLog->save();
+
+        return $dailyLog;
     }
 }

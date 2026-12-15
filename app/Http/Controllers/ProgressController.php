@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Question;
+use App\Models\Lesson;
 use App\Services\ProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,7 @@ class ProgressController extends Controller
     ) {}
 
     /**
-     * Retrieve the authenticated user's progress, daily goal status, and validated streak.
+     * Retrieve the authenticated user's gamification progress, daily goal status, and weekly logs.
      */
     public function show(Request $request): JsonResponse
     {
@@ -24,32 +24,39 @@ class ProgressController extends Controller
     }
 
     /**
-     * Record a completed lesson and award XP (explicitly or summed from completed question IDs).
+     * Record a lesson attempt/completion, award lesson XP, unlock next lesson, and update daily logs & streaks.
      */
-    public function completeLesson(Request $request): JsonResponse
+    public function completeLesson(Request $request, Lesson $lesson): JsonResponse
     {
         $validated = $request->validate([
-            'xp_earned' => ['sometimes', 'integer', 'min:0', 'max:5000'],
-            'question_ids' => ['sometimes', 'array', 'min:1'],
-            'question_ids.*' => ['integer', 'exists:questions,id'],
+            'score_percentage' => ['required', 'integer', 'min:0', 'max:100'],
         ]);
-
-        $xpEarned = $validated['xp_earned'] ?? null;
-
-        if ($xpEarned === null && isset($validated['question_ids'])) {
-            $xpEarned = (int) Question::query()
-                ->whereIn('id', $validated['question_ids'])
-                ->sum('xp_value');
-        }
 
         $result = $this->progressService->completeLesson(
             $request->user(),
-            $xpEarned ?? ProgressService::DEFAULT_LESSON_XP,
+            $lesson,
+            (int) $validated['score_percentage'],
         );
 
-        unset($result['progress']);
-
-        return response()->json(['data' => $result]);
+        return response()->json([
+            'data' => [
+                'lesson_id' => $lesson->id,
+                'status' => $result['lesson_progress']->status->value,
+                'score_percentage' => $result['lesson_progress']->score_percentage,
+                'attempts' => $result['lesson_progress']->attempts,
+                'passed' => $result['passed'],
+                'xp_awarded' => $result['xp_awarded'],
+                'total_xp' => $result['total_xp'],
+                'daily_xp_earned' => $result['daily_xp_earned'],
+                'daily_goal_xp' => $result['daily_goal_xp'],
+                'daily_goal_met' => $result['daily_goal_met'],
+                'current_streak' => $result['current_streak'],
+                'longest_streak' => $result['longest_streak'],
+                'streak_freezes' => $result['streak_freezes'],
+                'freezes_consumed' => $result['freezes_consumed'],
+                'streak_broken' => $result['streak_broken'],
+            ],
+        ]);
     }
 
     /**
@@ -61,16 +68,14 @@ class ProgressController extends Controller
             'daily_goal_xp' => ['required', 'integer', 'min:1', 'max:10000'],
         ]);
 
-        $progress = $this->progressService->updateDailyGoal(
+        $user = $this->progressService->updateDailyGoal(
             $request->user(),
             (int) $validated['daily_goal_xp'],
         );
 
         return response()->json([
             'data' => [
-                'daily_goal_xp' => $progress->daily_goal_xp,
-                'daily_xp_earned' => $progress->dailyXpForDate(),
-                'daily_goal_met' => $progress->isDailyGoalMet(),
+                'daily_goal_xp' => $user->daily_goal_xp,
             ],
         ]);
     }
@@ -84,14 +89,14 @@ class ProgressController extends Controller
             'count' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ]);
 
-        $progress = $this->progressService->grantStreakFreezes(
+        $user = $this->progressService->grantStreakFreezes(
             $request->user(),
             (int) ($validated['count'] ?? 1),
         );
 
         return response()->json([
             'data' => [
-                'streak_freezes' => $progress->streak_freezes,
+                'streak_freezes' => $user->streak_freezes,
             ],
         ]);
     }

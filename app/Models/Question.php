@@ -6,7 +6,7 @@ use App\Enums\QuestionType;
 use Database\Factories\QuestionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Question extends Model
 {
@@ -14,11 +14,15 @@ class Question extends Model
     use HasFactory;
 
     protected $fillable = [
+        'lesson_id',
+        'term_id',
         'type',
-        'lesson_key',
-        'difficulty',
-        'xp_value',
-        'payload',
+        'prompt',
+        'options',
+        'correct_answer',
+        'hint',
+        'audio_url',
+        'order_index',
     ];
 
     /**
@@ -28,50 +32,82 @@ class Question extends Model
     {
         return [
             'type' => QuestionType::class,
-            'difficulty' => 'integer',
-            'xp_value' => 'integer',
-            'payload' => 'array',
+            'options' => 'array',
+            'order_index' => 'integer',
         ];
     }
 
     /**
-     * @return HasMany<SpacedRepetition, $this>
+     * @return BelongsTo<Lesson, $this>
      */
-    public function spacedRepetitions(): HasMany
+    public function lesson(): BelongsTo
     {
-        return $this->hasMany(SpacedRepetition::class);
+        return $this->belongsTo(Lesson::class);
     }
 
     /**
-     * Evaluate a user's submitted answer against this question's schema.
+     * @return BelongsTo<Term, $this>
+     */
+    public function term(): BelongsTo
+    {
+        return $this->belongsTo(Term::class);
+    }
+
+    /**
+     * Evaluate a submitted answer against this question's type and correct_answer.
      */
     public function checkAnswer(mixed $submittedAnswer): bool
     {
-        $payload = $this->payload ?? [];
-
         return match ($this->type) {
-            QuestionType::MultipleChoice => $this->checkMultipleChoice($submittedAnswer, $payload),
-            QuestionType::Translation => $this->checkNormalizedString($submittedAnswer, (string) ($payload['target_text'] ?? '')),
-            QuestionType::FillInBlank => $this->checkFillInBlank($submittedAnswer, (array) ($payload['target_words'] ?? [])),
-            QuestionType::Listening => $this->checkNormalizedString($submittedAnswer, (string) ($payload['transcription_target'] ?? '')),
+            QuestionType::MultipleChoice => $this->checkMultipleChoice($submittedAnswer),
+            QuestionType::Translation, QuestionType::Listening => $this->checkNormalizedString(
+                $submittedAnswer,
+                (string) $this->correct_answer,
+            ),
+            QuestionType::FillBlank => $this->checkFillBlank($submittedAnswer),
         };
     }
 
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function checkMultipleChoice(mixed $submittedAnswer, array $payload): bool
+    private function checkMultipleChoice(mixed $submittedAnswer): bool
     {
         if (is_bool($submittedAnswer)) {
             return false;
         }
 
-        $selectedIndex = filter_var($submittedAnswer, FILTER_VALIDATE_INT);
-        $correctIndex = $payload['correct_index'] ?? null;
+        if (is_string($submittedAnswer) && $this->checkNormalizedString($submittedAnswer, (string) $this->correct_answer)) {
+            return true;
+        }
 
-        return $selectedIndex !== false
-            && is_int($correctIndex)
-            && $selectedIndex === $correctIndex;
+        $selectedIndex = filter_var($submittedAnswer, FILTER_VALIDATE_INT);
+        $options = $this->options ?? [];
+
+        if ($selectedIndex !== false && isset($options[$selectedIndex])) {
+            return $this->checkNormalizedString((string) $options[$selectedIndex], (string) $this->correct_answer);
+        }
+
+        return false;
+    }
+
+    private function checkFillBlank(mixed $submittedAnswer): bool
+    {
+        $decodedExpected = json_decode((string) $this->correct_answer, true);
+
+        if (is_array($decodedExpected)) {
+            if (! is_array($submittedAnswer) || count($submittedAnswer) !== count($decodedExpected) || $decodedExpected === []) {
+                return false;
+            }
+
+            $submittedList = array_values($submittedAnswer);
+            foreach (array_values($decodedExpected) as $index => $expectedWord) {
+                if (! $this->checkNormalizedString($submittedList[$index] ?? null, (string) $expectedWord)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $this->checkNormalizedString($submittedAnswer, (string) $this->correct_answer);
     }
 
     private function checkNormalizedString(mixed $submittedAnswer, string $expected): bool
@@ -84,25 +120,6 @@ class Question extends Model
         $normalizedExpected = self::normalizeText($expected);
 
         return $normalizedSubmitted !== '' && $normalizedSubmitted === $normalizedExpected;
-    }
-
-    /**
-     * @param  array<int, string>  $targetWords
-     */
-    private function checkFillInBlank(mixed $submittedAnswer, array $targetWords): bool
-    {
-        if (! is_array($submittedAnswer) || count($submittedAnswer) !== count($targetWords) || $targetWords === []) {
-            return false;
-        }
-
-        $submittedList = array_values($submittedAnswer);
-        foreach (array_values($targetWords) as $index => $expectedWord) {
-            if (! $this->checkNormalizedString($submittedList[$index] ?? null, (string) $expectedWord)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

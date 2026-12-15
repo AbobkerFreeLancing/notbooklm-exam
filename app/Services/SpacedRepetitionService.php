@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Enums\ReviewRating;
-use App\Models\Question;
 use App\Models\SpacedRepetition;
+use App\Models\Term;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,7 +26,6 @@ class SpacedRepetitionService
      *     repetitions: int,
      *     interval: int,
      *     ease_factor: float,
-     *     lapses: int,
      *     next_review_at: CarbonInterface
      * }
      */
@@ -34,7 +33,6 @@ class SpacedRepetitionService
         int $repetitions,
         int $interval,
         float $easeFactor,
-        int $lapses,
         ReviewRating $rating,
         ?CarbonInterface $now = null,
     ): array {
@@ -44,9 +42,8 @@ class SpacedRepetitionService
         if ($rating === ReviewRating::Again) {
             return [
                 'repetitions' => 0,
-                'interval' => 0,
+                'interval' => 1,
                 'ease_factor' => $nextEaseFactor,
-                'lapses' => $lapses + 1,
                 'next_review_at' => $reviewedAt->addMinutes(self::AGAIN_DELAY_MINUTES),
             ];
         }
@@ -72,37 +69,35 @@ class SpacedRepetitionService
             'repetitions' => $nextRepetitions,
             'interval' => $nextInterval,
             'ease_factor' => $nextEaseFactor,
-            'lapses' => $lapses,
             'next_review_at' => $reviewedAt->addDays($nextInterval),
         ];
     }
 
     /**
-     * Record a user's review rating for a question and update its next review timestamp.
+     * Record a user's review rating for a vocabulary term and update its SM-2 schedule.
      */
     public function recordReview(
         User $user,
-        Question $question,
+        Term $term,
         ReviewRating $rating,
         ?CarbonInterface $now = null,
     ): SpacedRepetition {
         $reviewedAt = ($now ?? Carbon::now())->toImmutable();
 
-        return DB::transaction(function () use ($user, $question, $rating, $reviewedAt): SpacedRepetition {
+        return DB::transaction(function () use ($user, $term, $rating, $reviewedAt): SpacedRepetition {
             $card = SpacedRepetition::query()
                 ->where('user_id', $user->id)
-                ->where('question_id', $question->id)
+                ->where('term_id', $term->id)
                 ->lockForUpdate()
                 ->first();
 
             if (! $card) {
                 $card = new SpacedRepetition([
                     'user_id' => $user->id,
-                    'question_id' => $question->id,
+                    'term_id' => $term->id,
                     'repetitions' => 0,
-                    'interval' => 0,
+                    'interval' => 1,
                     'ease_factor' => self::DEFAULT_EASE_FACTOR,
-                    'lapses' => 0,
                 ]);
             }
 
@@ -110,14 +105,12 @@ class SpacedRepetitionService
                 repetitions: (int) $card->repetitions,
                 interval: (int) $card->interval,
                 easeFactor: (float) ($card->ease_factor ?: self::DEFAULT_EASE_FACTOR),
-                lapses: (int) $card->lapses,
                 rating: $rating,
                 now: $reviewedAt,
             );
 
             $card->fill([
                 ...$nextState,
-                'last_rating' => $rating,
                 'last_reviewed_at' => $reviewedAt,
             ]);
             $card->save();
@@ -127,33 +120,33 @@ class SpacedRepetitionService
     }
 
     /**
-     * Fetch questions due for review for the user, followed by unseen questions up to $limit.
+     * Fetch terms due for review for the user, followed by unseen terms up to $limit.
      *
-     * @return Collection<int, Question>
+     * @return Collection<int, Term>
      */
-    public function dueQuestions(User $user, int $limit = 20, ?CarbonInterface $now = null): Collection
+    public function dueTerms(User $user, int $limit = 20, ?CarbonInterface $now = null): Collection
     {
         $timestamp = ($now ?? Carbon::now())->toImmutable();
 
-        $dueQuestionIds = SpacedRepetition::query()
+        $dueTermIds = SpacedRepetition::query()
             ->where('user_id', $user->id)
             ->dueForReview($timestamp)
             ->orderBy('next_review_at')
             ->limit($limit)
-            ->pluck('question_id');
+            ->pluck('term_id');
 
-        $dueQuestions = Question::query()
-            ->whereIn('id', $dueQuestionIds)
+        $dueTerms = Term::query()
+            ->whereIn('id', $dueTermIds)
             ->get()
-            ->sortBy(fn (Question $q): int => (int) $dueQuestionIds->search($q->id))
+            ->sortBy(fn (Term $t): int => (int) $dueTermIds->search($t->id))
             ->values();
 
-        $remaining = $limit - $dueQuestions->count();
+        $remaining = $limit - $dueTerms->count();
         if ($remaining <= 0) {
-            return $dueQuestions;
+            return $dueTerms;
         }
 
-        $unseenQuestions = Question::query()
+        $unseenTerms = Term::query()
             ->whereDoesntHave('spacedRepetitions', function ($query) use ($user): void {
                 $query->where('user_id', $user->id);
             })
@@ -161,7 +154,7 @@ class SpacedRepetitionService
             ->limit($remaining)
             ->get();
 
-        return $dueQuestions->concat($unseenQuestions)->values();
+        return $dueTerms->concat($unseenTerms)->values();
     }
 
     /**

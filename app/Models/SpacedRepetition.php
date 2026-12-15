@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\ReviewRating;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,14 +12,12 @@ class SpacedRepetition extends Model
 {
     protected $fillable = [
         'user_id',
-        'question_id',
+        'term_id',
         'repetitions',
         'interval',
         'ease_factor',
-        'lapses',
-        'last_rating',
-        'last_reviewed_at',
         'next_review_at',
+        'last_reviewed_at',
     ];
 
     /**
@@ -32,10 +29,8 @@ class SpacedRepetition extends Model
             'repetitions' => 'integer',
             'interval' => 'integer',
             'ease_factor' => 'float',
-            'lapses' => 'integer',
-            'last_rating' => ReviewRating::class,
-            'last_reviewed_at' => 'datetime',
             'next_review_at' => 'datetime',
+            'last_reviewed_at' => 'datetime',
         ];
     }
 
@@ -48,26 +43,21 @@ class SpacedRepetition extends Model
     }
 
     /**
-     * @return BelongsTo<Question, $this>
+     * @return BelongsTo<Term, $this>
      */
-    public function question(): BelongsTo
+    public function term(): BelongsTo
     {
-        return $this->belongsTo(Question::class);
+        return $this->belongsTo(Term::class);
     }
 
     /**
-     * Scope cards that are currently due for review.
+     * Scope records that are due for review at or before the given timestamp.
      *
      * @param  Builder<SpacedRepetition>  $query
      * @return Builder<SpacedRepetition>
      */
     public function scopeDueForReview(Builder $query, ?CarbonInterface $at = null): Builder
     {
-        $timestamp = $at ?? Carbon::now();
-
-        return $query->where(function (Builder $q) use ($timestamp): void {
-            $q->whereNull('next_review_at')
-                ->orWhere('next_review_at', '<=', $timestamp);
-        });
+        return $query->where('next_review_at', '<=', $at ?? Carbon::now());
     }
 }

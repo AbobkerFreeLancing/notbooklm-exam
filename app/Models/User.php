@@ -8,32 +8,25 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'total_xp',
+    'current_streak',
+    'longest_streak',
+    'streak_freezes',
+    'last_activity_date',
+    'daily_goal_xp',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
-
-    /**
-     * @return HasOne<UserProgress, $this>
-     */
-    public function progress(): HasOne
-    {
-        return $this->hasOne(UserProgress::class);
-    }
-
-    /**
-     * @return HasMany<SpacedRepetition, $this>
-     */
-    public function spacedRepetitions(): HasMany
-    {
-        return $this->hasMany(SpacedRepetition::class);
-    }
 
     /**
      * Get the attributes that should be cast.
@@ -45,6 +38,36 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'total_xp' => 'integer',
+            'current_streak' => 'integer',
+            'longest_streak' => 'integer',
+            'streak_freezes' => 'integer',
+            'last_activity_date' => 'date',
+            'daily_goal_xp' => 'integer',
         ];
+    }
+
+    /**
+     * @return HasMany<UserLessonProgress, $this>
+     */
+    public function lessonProgress(): HasMany
+    {
+        return $this->hasMany(UserLessonProgress::class);
+    }
+
+    /**
+     * @return HasMany<SpacedRepetition, $this>
+     */
+    public function spacedRepetitions(): HasMany
+    {
+        return $this->hasMany(SpacedRepetition::class);
+    }
+
+    /**
+     * @return HasMany<DailyLog, $this>
+     */
+    public function dailyLogs(): HasMany
+    {
+        return $this->hasMany(DailyLog::class);
     }
 }

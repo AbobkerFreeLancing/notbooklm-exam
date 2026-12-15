@@ -13,11 +13,15 @@ return new class extends Migration
     {
         Schema::create('questions', function (Blueprint $table) {
             $table->id();
-            $table->string('type')->index();
-            $table->string('lesson_key')->nullable()->index();
-            $table->unsignedTinyInteger('difficulty')->default(1);
-            $table->unsignedInteger('xp_value')->default(10);
-            $table->json('payload');
+            $table->foreignId('lesson_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('term_id')->nullable()->constrained('terms')->nullOnDelete();
+            $table->enum('type', ['multiple_choice', 'translation', 'fill_blank', 'listening']);
+            $table->text('prompt');
+            $table->json('options')->nullable();
+            $table->text('correct_answer');
+            $table->string('hint')->nullable();
+            $table->string('audio_url')->nullable();
+            $table->integer('order_index');
             $table->timestamps();
         });
     }

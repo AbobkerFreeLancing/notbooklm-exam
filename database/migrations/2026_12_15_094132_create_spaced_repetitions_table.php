@@ -14,17 +14,15 @@ return new class extends Migration
         Schema::create('spaced_repetitions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('question_id')->constrained()->cascadeOnDelete();
-            $table->unsignedInteger('repetitions')->default(0);
-            $table->unsignedInteger('interval')->default(0);
+            $table->foreignId('term_id')->constrained('terms')->cascadeOnDelete();
+            $table->integer('repetitions')->default(0);
+            $table->integer('interval')->default(1);
             $table->decimal('ease_factor', 4, 2)->default(2.50);
-            $table->unsignedInteger('lapses')->default(0);
-            $table->string('last_rating')->nullable();
+            $table->timestamp('next_review_at')->index();
             $table->timestamp('last_reviewed_at')->nullable();
-            $table->timestamp('next_review_at')->nullable()->index();
             $table->timestamps();
 
-            $table->unique(['user_id', 'question_id']);
+            $table->unique(['user_id', 'term_id']);
         });
     }
 

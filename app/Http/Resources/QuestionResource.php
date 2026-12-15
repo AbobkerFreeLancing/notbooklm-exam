@@ -20,11 +20,15 @@ class QuestionResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'lesson_id' => $this->lesson_id,
+            'term_id' => $this->term_id,
             'type' => $this->type->value,
-            'lesson_key' => $this->lesson_key,
-            'difficulty' => $this->difficulty,
-            'xp_value' => $this->xp_value,
-            'payload' => $this->payload,
+            'prompt' => $this->prompt,
+            'options' => $this->options,
+            'correct_answer' => $this->correct_answer,
+            'hint' => $this->hint,
+            'audio_url' => $this->audio_url,
+            'order_index' => $this->order_index,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
