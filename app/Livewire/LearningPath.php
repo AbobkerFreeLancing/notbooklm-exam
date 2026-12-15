@@ -13,7 +13,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
-#[Title('المسار التعليمي — DataLingo')]
+#[Title('المسار التعليمي — notbooklm-exam')]
 class LearningPath extends Component
 {
     public function render(SpacedRepetitionService $spacedRepetitionService): View
@@ -26,7 +26,8 @@ class LearningPath extends Component
         $modules = Module::query()
             ->where('is_published', true)
             ->orderBy('order_index')
-            ->with(['lessons' => fn ($q) => $q->where('is_published', true)->orderBy('order_index')])
+            ->withCount('terms')
+            ->with(['lessons' => fn ($q) => $q->where('is_published', true)->withCount('questions')->orderBy('order_index')])
             ->get();
 
         $progressMap = $user

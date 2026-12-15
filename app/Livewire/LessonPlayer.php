@@ -16,7 +16,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.lesson')]
-#[Title('الدرس التفاعلي — DataLingo')]
+#[Title('الدرس التفاعلي — notbooklm-exam')]
 class LessonPlayer extends Component
 {
     public const int REVIEW_XP_PER_CORRECT = 5;

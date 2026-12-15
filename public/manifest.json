@@ -1,7 +1,7 @@
 {
-    "name": "DataLingo — تعلم قواعد البيانات التفاعلي",
-    "short_name": "DataLingo",
-    "description": "تطبيق تفاعلي لتعلم مصطلحات ومفاهيم نظم إدارة قواعد البيانات بنظام التكرار المتباعد.",
+    "name": "notbooklm-exam — امتداد الامتحانات والمصطلحات الحديثة",
+    "short_name": "notbooklm-exam",
+    "description": "امتداد لـ Google NotebookLM مخصص للتدريب على الامتحانات وتعلم المصطلحات الحديثة بلغة معينة بنظام التكرار المتباعد.",
     "start_url": "/learn",
     "scope": "/",
     "display": "standalone",

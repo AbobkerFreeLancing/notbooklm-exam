@@ -1,22 +1,28 @@
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-slate-800">📖 قاموس المصطلحات التقنية</h1>
-            <p class="text-sm text-slate-500 mt-1">ابحث في المصطلح الإنجليزي أو الترجمة العربية أو الشرح، وتدرّب على أي مصطلح فوراً.</p>
+            <h1 class="text-2xl font-extrabold text-slate-900">قاموس مصطلحات الامتحان</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">ابحث في المصطلح الإنجليزي (لغة الامتحان) أو الترجمة العربية أو الشرح، وتدرّب على أي مصطلح فوراً.</p>
         </div>
-        <span class="self-start px-3 py-1.5 rounded-xl bg-violet-100 text-violet-700 text-xs font-black font-tech" dir="ltr">
+        <span class="self-start px-3 py-1.5 rounded-xl bg-[#EEF2FF] border border-indigo-200/80 text-[#4F46E5] text-xs font-bold font-tech" dir="ltr">
             {{ $terms->count() }} terms
         </span>
     </div>
 
     {{-- Search & Module Filter --}}
-    <div class="bg-white rounded-3xl border border-slate-200 p-4 space-y-4 shadow-sm">
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-4 shadow-xs">
         <div class="relative">
+            <div class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-slate-400">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="m21 21-4.3-4.3"/>
+                </svg>
+            </div>
             <input
                 type="text"
                 wire:model.live.debounce.250ms="search"
                 placeholder="ابحث بالمصطلح الإنجليزي أو الترجمة العربية أو الشرح..."
-                class="w-full rounded-2xl border-2 border-slate-200 focus:border-violet-500 focus:outline-none px-4 py-3 text-sm font-semibold"
+                class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none pr-10 pl-4 py-2.5 text-sm bg-[#F8F9FB]"
             >
         </div>
 
@@ -24,7 +30,7 @@
             <button
                 type="button"
                 wire:click="selectModule(null)"
-                class="px-4 py-2 rounded-xl text-xs font-extrabold border-b-2 transition cursor-pointer {{ $selectedModuleId === null ? 'bg-violet-600 text-white border-violet-800' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200' }}"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer {{ $selectedModuleId === null ? 'bg-[#4F46E5] text-white border-[#4F46E5]' : 'bg-[#F8F9FB] text-slate-600 border-slate-200 hover:bg-slate-100' }}"
             >
                 الكل
             </button>
@@ -32,7 +38,7 @@
                 <button
                     type="button"
                     wire:click="selectModule({{ $module->id }})"
-                    class="px-4 py-2 rounded-xl text-xs font-extrabold border-b-2 transition cursor-pointer {{ $selectedModuleId === $module->id ? 'bg-violet-600 text-white border-violet-800' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200' }}"
+                    class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer {{ $selectedModuleId === $module->id ? 'bg-[#4F46E5] text-white border-[#4F46E5]' : 'bg-[#F8F9FB] text-slate-600 border-slate-200 hover:bg-slate-100' }}"
                 >
                     {{ $module->title_ar }}
                 </button>
@@ -47,10 +53,13 @@
                 $sr = $term->spacedRepetitions->first();
                 $reviewCount = $sr?->repetitions ?? 0;
             @endphp
-            <article class="bg-white rounded-3xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-3 hover:border-violet-300 transition shadow-sm">
+            <article class="bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col justify-between gap-3.5 hover:border-indigo-300 transition shadow-xs">
                 <div class="flex items-start justify-between gap-3">
                     <div dir="ltr" class="text-left">
-                        <h2 class="text-lg font-black text-slate-900 font-tech">{{ $term->english_term }}</h2>
+                        <span class="inline-block text-[10px] font-bold text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded-md font-tech mb-1">
+                            Exam Term
+                        </span>
+                        <h2 class="text-base font-bold text-slate-900 font-tech">{{ $term->english_term }}</h2>
                         @if($term->phonetic)
                             <p class="text-xs text-slate-400 font-tech mt-0.5">/{{ $term->phonetic }}/</p>
                         @endif
@@ -61,45 +70,51 @@
                             type="button"
                             onclick="speakEnglish(@js($term->english_term), 0.95, @js($term->audio_url))"
                             title="استمع للنطق العادي"
-                            class="w-10 h-10 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-600 border-b-2 border-sky-300 active:border-b-0 active:translate-y-0.5 flex items-center justify-center transition cursor-pointer"
+                            class="w-9 h-9 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border border-indigo-200/80 flex items-center justify-center transition cursor-pointer"
                         >
-                            🔊
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                            </svg>
                         </button>
                         <button
                             type="button"
                             onclick="speakEnglish(@js($term->english_term), 0.6, @js($term->audio_url))"
                             title="استمع ببطء"
-                            class="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 border-b-2 border-slate-300 active:border-b-0 active:translate-y-0.5 flex items-center justify-center text-sm transition cursor-pointer"
+                            class="w-9 h-9 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center transition cursor-pointer"
                         >
-                            🐢
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polyline points="12 6 12 12 16 14"/>
+                            </svg>
                         </button>
                     </div>
                 </div>
 
                 <div class="space-y-2">
-                    <p class="text-base font-extrabold text-emerald-700">{{ $term->arabic_translation }}</p>
+                    <p class="text-sm font-extrabold text-[#15803D]">{{ $term->arabic_translation }}</p>
 
                     @if($term->explanation)
-                        <p class="text-xs font-semibold text-slate-600 leading-relaxed">
-                            💡 {{ $term->explanation }}
+                        <p class="text-xs font-medium text-slate-600 leading-relaxed">
+                            {{ $term->explanation }}
                         </p>
                     @endif
 
                     @if($term->context_example)
-                        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 rounded-xl p-2.5 font-tech" dir="ltr">
+                        <p class="text-xs text-slate-500 leading-relaxed bg-[#F8F9FB] border border-slate-200/70 rounded-xl p-2.5 font-tech" dir="ltr">
                             {{ $term->context_example }}
                         </p>
                     @endif
                 </div>
 
-                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">
                         @if($term->module)
-                            <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold">
+                            <span class="inline-block px-2.5 py-1 rounded-lg bg-[#F8F9FB] border border-slate-200/80 text-slate-500 text-[11px] font-semibold">
                                 {{ $term->module->title_ar }}
                             </span>
                         @endif
-                        <span class="inline-block px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold">
+                        <span class="inline-block px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#B45309] text-[11px] font-bold">
                             تمت مراجعته: {{ $reviewCount }} مرة
                         </span>
                     </div>
@@ -107,16 +122,19 @@
                     @if($term->questions_count > 0)
                         <a
                             href="{{ route('review', ['term' => $term->id]) }}"
-                            class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 border-b-2 border-emerald-700 active:border-b-0 active:translate-y-0.5 text-white text-xs font-black transition"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white text-xs font-bold transition"
                         >
-                            🎯 تدريب سريع
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="6 3 20 12 6 21 6 3"/>
+                            </svg>
+                            <span>تدريب سريع</span>
                         </a>
                     @endif
                 </div>
             </article>
         @empty
-            <div class="md:col-span-2 bg-white rounded-3xl border border-slate-200 p-10 text-center">
-                <p class="text-slate-500 font-bold">لم يتم العثور على مصطلحات مطابقة لبحثك.</p>
+            <div class="md:col-span-2 bg-white rounded-2xl border border-slate-200/90 p-10 text-center shadow-xs">
+                <p class="text-sm font-bold text-slate-500">لم يتم العثور على مصطلحات مطابقة لبحثك.</p>
             </div>
         @endforelse
     </div>

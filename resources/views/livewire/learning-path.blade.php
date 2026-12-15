@@ -1,74 +1,91 @@
 <div class="space-y-8 pb-8">
-    {{-- Quick Smart Review Entry Banner --}}
-    <div class="rounded-3xl bg-gradient-to-l from-amber-500 to-orange-500 border-b-4 border-amber-700 text-white p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm">
-        <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
-                🧠
+    {{-- Page Intro & Smart Review Quick Card --}}
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-[#FEF3C7] border border-amber-200/80 text-[#B45309] flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                    <path d="M9 18h6"/>
+                    <path d="M10 22h4"/>
+                </svg>
             </div>
             <div>
-                <h2 class="text-lg font-black">المراجعة الذكية (SM-2)</h2>
-                <p class="text-xs sm:text-sm text-white/90 font-semibold">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-base font-extrabold text-slate-900">المراجعة الذكية للامتحان (SM-2)</h2>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $dueQuestionsCount > 0 ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#DCFCE7] text-[#15803D]' }} font-tech" dir="ltr">
+                        {{ $dueQuestionsCount }} due
+                    </span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
                     @if($dueQuestionsCount > 0)
-                        لديك {{ $dueQuestionsCount }} سؤالاً مستحقاً للمراجعة الآن لتثبيت المصطلحات.
+                        لديك {{ $dueQuestionsCount }} سؤالاً مستحقاً للمراجعة الآن لتثبيت مصطلحات لغة الامتحان.
                     @else
-                        لا توجد أسئلة متأخرة حالياً — استمر في إكمال دروس جديدة!
+                        لا توجد أسئلة متأخرة حالياً — يمكنك التقدم في دفاتر المسار أدناه.
                     @endif
                 </p>
             </div>
         </div>
+
         <a
             href="{{ route('review') }}"
-            class="self-start sm:self-center shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-amber-700 hover:bg-amber-50 border-b-4 border-amber-200 active:border-b-0 active:translate-y-0.5 font-black text-sm transition"
+            class="self-start sm:self-center shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition"
         >
             <span>ابدأ المراجعة</span>
-            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-tech" dir="ltr">
+            <span class="px-2 py-0.5 rounded-lg bg-white/15 text-white text-xs font-tech" dir="ltr">
                 {{ $dueQuestionsCount }}
             </span>
         </a>
     </div>
 
     @php
-        $bannerThemes = [
-            'bg-emerald-500 border-emerald-700',
-            'bg-sky-500 border-sky-700',
-            'bg-violet-500 border-violet-700',
-        ];
         $zigZagOffsets = [
-            'translate-x-0',
-            'translate-x-10 sm:translate-x-14',
-            'translate-x-0',
-            '-translate-x-10 sm:-translate-x-14',
+            'md:translate-x-0',
+            'md:translate-x-8',
+            'md:translate-x-0',
+            'md:-translate-x-8',
         ];
         $globalLessonCounter = 0;
     @endphp
 
-    @forelse($modules as $moduleIndex => $module)
-        @php
-            $theme = $bannerThemes[$moduleIndex % count($bannerThemes)];
-        @endphp
-
-        <section class="space-y-8">
-            {{-- Module Header Card --}}
-            <div class="rounded-3xl {{ $theme }} border-b-4 text-white p-6 shadow-sm">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <p class="text-xs font-extrabold uppercase tracking-wider text-white/80 font-tech" dir="ltr">
-                            Module {{ $module->order_index }} &bull; {{ $module->title }}
-                        </p>
-                        <h1 class="text-2xl font-black mt-1">{{ $module->title_ar }}</h1>
+    {{-- Exam Prep Notebooks (Modules & Lessons) --}}
+    @forelse($modules as $module)
+        <section class="space-y-5">
+            {{-- Notebook Module Header --}}
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold font-tech" dir="ltr">
+                                Notebook {{ $module->order_index }}
+                            </span>
+                            <span class="text-xs font-semibold text-slate-400 font-tech" dir="ltr">
+                                Exam Focus: {{ $module->title }}
+                            </span>
+                        </div>
+                        <h1 class="text-xl font-extrabold text-slate-900">{{ $module->title_ar }}</h1>
                         @if($module->description)
-                            <p class="text-sm text-white/90 mt-1 font-tech" dir="ltr">{{ $module->description }}</p>
+                            <p class="text-xs text-slate-500 font-tech" dir="ltr">{{ $module->description }}</p>
                         @endif
                     </div>
-                    <a href="{{ route('glossary', ['module' => $module->id]) }}"
-                       class="self-start sm:self-center shrink-0 px-4 py-2 rounded-2xl bg-white/20 hover:bg-white/30 font-bold text-sm transition">
-                        📖 مصطلحات الوحدة
-                    </a>
+
+                    <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+                        <span class="px-2.5 py-1.5 rounded-xl bg-[#F8F9FB] border border-slate-200/80 text-xs font-bold text-slate-600">
+                            {{ $module->terms_count }} مصطلح
+                        </span>
+                        <a href="{{ route('glossary', ['module' => $module->id]) }}"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-[#EEF2FF] border border-slate-200/90 hover:border-indigo-200 text-xs font-bold text-slate-700 hover:text-[#4F46E5] transition">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                            </svg>
+                            <span>مصطلحات الوحدة</span>
+                        </a>
+                    </div>
                 </div>
             </div>
 
-            {{-- Zig-Zag Lesson Path --}}
-            <div class="flex flex-col items-center gap-8 py-2">
+            {{-- Connected Zig-Zag Exam Stage Cards --}}
+            <div class="relative flex flex-col items-center gap-4 py-1">
                 @foreach($module->lessons as $lesson)
                     @php
                         $state = $lessonStates[$lesson->id] ?? ['status' => 'locked', 'score' => 0];
@@ -77,50 +94,87 @@
                         $globalLessonCounter++;
                     @endphp
 
-                    <div class="relative flex flex-col items-center {{ $offsetClass }} transition-transform">
-                        @if($status === 'unlocked')
-                            <div class="mb-2 px-3 py-1 rounded-xl bg-white border-2 border-emerald-400 text-emerald-600 text-xs font-black shadow-sm animate-bounce">
-                                ابدأ
-                            </div>
-                        @endif
-
+                    <div class="w-full max-w-md {{ $offsetClass }} transition-transform">
                         @if($status === 'locked')
-                            <button
-                                type="button"
-                                disabled
-                                title="أكمل الدرس السابق لفتح هذا الدرس"
-                                class="w-20 h-20 rounded-full bg-slate-200 border-b-4 border-slate-300 text-slate-400 flex items-center justify-center text-2xl cursor-not-allowed shadow-sm"
-                            >
-                                🔒
-                            </button>
+                            <div class="rounded-2xl bg-slate-100/80 border border-slate-200/90 p-4 flex items-center justify-between gap-4 opacity-75">
+                                <div class="flex items-center gap-3.5 min-w-0">
+                                    <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                        </svg>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-slate-600 truncate">{{ $lesson->title_ar }}</p>
+                                        <p class="text-xs text-slate-400 font-tech truncate" dir="ltr">{{ $lesson->title }}</p>
+                                        <p class="text-[11px] font-semibold text-slate-400 mt-0.5">
+                                            {{ $lesson->questions_count }} أسئلة &bull; +{{ $lesson->xp_reward }} XP
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-400 shrink-0">
+                                    مغلق
+                                </span>
+                            </div>
                         @elseif($status === 'completed')
-                            <a
-                                href="{{ route('lesson.play', $lesson) }}"
-                                class="w-20 h-20 rounded-full bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 active:border-b-0 active:translate-y-1 text-white flex flex-col items-center justify-center shadow-md transition"
-                            >
-                                <span class="text-2xl font-black leading-none">✓</span>
-                                <span class="text-[11px] font-black font-tech mt-0.5" dir="ltr">{{ $state['score'] }}%</span>
+                            <a href="{{ route('lesson.play', $lesson) }}"
+                               class="block rounded-2xl bg-white hover:bg-[#F8F9FB] border border-slate-200/90 hover:border-emerald-300 p-4 shadow-xs transition">
+                                <div class="flex items-center justify-between gap-4">
+                                    <div class="flex items-center gap-3.5 min-w-0">
+                                        <div class="w-11 h-11 rounded-xl bg-[#DCFCE7] border border-emerald-200 text-[#15803D] flex items-center justify-center shrink-0">
+                                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="20 6 9 17 4 12"/>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-extrabold text-slate-900 truncate">{{ $lesson->title_ar }}</p>
+                                            <p class="text-xs text-slate-500 font-tech truncate" dir="ltr">{{ $lesson->title }}</p>
+                                            <p class="text-[11px] font-semibold text-slate-400 mt-0.5">
+                                                {{ $lesson->questions_count }} أسئلة &bull; +{{ $lesson->xp_reward }} XP
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div class="text-left shrink-0">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#15803D] text-xs font-bold font-tech" dir="ltr">
+                                            {{ $state['score'] }}%
+                                        </span>
+                                        <span class="block text-[10px] font-bold text-slate-400 mt-1 text-center">مكتمل</span>
+                                    </div>
+                                </div>
                             </a>
                         @else
-                            <a
-                                href="{{ route('lesson.play', $lesson) }}"
-                                class="relative w-20 h-20 rounded-full bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white flex items-center justify-center text-3xl shadow-lg ring-4 ring-emerald-200 animate-pulse transition"
-                            >
-                                ▶
+                            <a href="{{ route('lesson.play', $lesson) }}"
+                               class="block rounded-2xl bg-white border-2 border-[#4F46E5] p-4 shadow-sm ring-4 ring-[#EEF2FF] hover:bg-[#F8F9FB] transition">
+                                <div class="flex items-center justify-between gap-4">
+                                    <div class="flex items-center gap-3.5 min-w-0">
+                                        <div class="w-11 h-11 rounded-xl bg-[#EEF2FF] border border-indigo-200 text-[#4F46E5] flex items-center justify-center shrink-0 animate-pulse">
+                                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                                <polygon points="6 3 20 12 6 21 6 3"/>
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2">
+                                                <p class="text-sm font-extrabold text-slate-900 truncate">{{ $lesson->title_ar }}</p>
+                                            </div>
+                                            <p class="text-xs text-[#4F46E5] font-tech font-semibold truncate" dir="ltr">Exam Topic: {{ $lesson->title }}</p>
+                                            <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
+                                                {{ $lesson->questions_count }} أسئلة &bull; +{{ $lesson->xp_reward }} XP
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span class="px-3.5 py-1.5 rounded-xl bg-[#4F46E5] text-white text-xs font-bold shrink-0">
+                                        ابدأ
+                                    </span>
+                                </div>
                             </a>
                         @endif
-
-                        <div class="mt-2 text-center max-w-44">
-                            <p class="text-sm font-extrabold text-slate-800">{{ $lesson->title_ar }}</p>
-                            <p class="text-xs text-slate-400 font-tech" dir="ltr">{{ $lesson->title }} &bull; +{{ $lesson->xp_reward }} XP</p>
-                        </div>
                     </div>
                 @endforeach
             </div>
         </section>
     @empty
-        <div class="rounded-3xl bg-white border border-slate-200 p-10 text-center">
-            <p class="text-lg font-bold text-slate-600">لا توجد وحدات منشورة حالياً.</p>
+        <div class="rounded-2xl bg-white border border-slate-200/90 p-10 text-center shadow-xs">
+            <p class="text-base font-bold text-slate-600">لا توجد وحدات منشورة حالياً.</p>
         </div>
     @endforelse
 </div>

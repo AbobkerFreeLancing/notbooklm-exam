@@ -10,7 +10,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 
 #[Layout('layouts.lesson')]
-#[Title('المراجعة الذكية — DataLingo')]
+#[Title('المراجعة الذكية — notbooklm-exam')]
 class SmartReview extends LessonPlayer
 {
     #[Url(as: 'term')]

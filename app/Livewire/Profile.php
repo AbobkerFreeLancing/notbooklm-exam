@@ -15,7 +15,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
-#[Title('ملفي وإحصائياتي — DataLingo')]
+#[Title('ملفي وإحصائياتي — notbooklm-exam')]
 class Profile extends Component
 {
     public int $dailyGoalInput = 50;

@@ -14,7 +14,7 @@ use Livewire\WithFileUploads;
 use Throwable;
 
 #[Layout('layouts.app')]
-#[Title('استيراد المحاضرات وتوليد الأسئلة — DataLingo')]
+#[Title('استيراد المحاضرات وتوليد الأسئلة — notbooklm-exam')]
 class LectureImport extends Component
 {
     use WithFileUploads;

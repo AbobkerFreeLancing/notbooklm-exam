@@ -12,7 +12,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
-#[Title('قاموس المصطلحات — DataLingo')]
+#[Title('قاموس المصطلحات — notbooklm-exam')]
 class Glossary extends Component
 {
     #[Url]

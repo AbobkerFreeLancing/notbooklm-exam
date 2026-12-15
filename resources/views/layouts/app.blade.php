@@ -4,69 +4,107 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'DataLingo — تعلّم مصطلحات قواعد البيانات' }}</title>
+    <title>{{ $title ?? 'notbooklm-exam — امتداد اختبارات وتعلم المصطلحات الحديثة' }}</title>
 
     @include('partials.head-assets')
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+<body class="min-h-screen bg-[#F8F9FB] text-slate-900 antialiased">
     <div class="min-h-screen flex flex-col lg:flex-row">
-        {{-- Desktop Sidebar --}}
-        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:right-0 bg-white border-l border-slate-200 px-4 py-6 z-30">
-            <a href="{{ route('learn') }}" class="flex items-center gap-3 px-3 mb-8">
-                <div class="w-10 h-10 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 flex items-center justify-center text-white font-black text-xl shadow-sm">
-                    D
+        {{-- Desktop Sidebar (Google NotebookLM Academic Style) --}}
+        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:right-0 bg-white border-l border-slate-200/90 px-4 py-5 z-30">
+            <a href="{{ route('learn') }}" class="flex items-center gap-3 px-2.5 py-2 mb-6 rounded-2xl hover:bg-slate-50 transition">
+                <div class="w-9 h-9 rounded-xl bg-[#EEF2FF] border border-indigo-200 flex items-center justify-center text-[#4F46E5] shrink-0">
+                    {{-- Notebook / Sources Icon --}}
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                        <path d="M8 7h8"/>
+                        <path d="M8 11h6"/>
+                    </svg>
                 </div>
-                <div>
-                    <span class="block text-xl font-black tracking-tight text-emerald-600">DataLingo</span>
-                    <span class="block text-xs font-semibold text-slate-400">قواعد البيانات التفاعلية</span>
+                <div class="min-w-0">
+                    <span class="block text-base font-bold tracking-tight text-slate-900 font-tech truncate" dir="ltr">notbooklm-exam</span>
+                    <span class="block text-[11px] font-semibold text-slate-500 truncate">مسار الامتحان والمصطلحات</span>
                 </div>
             </a>
 
-            <nav class="flex-1 space-y-2">
+            <div class="px-2.5 mb-2 text-[11px] font-bold text-slate-400 tracking-wide">
+                مساحة الدراسة
+            </div>
+
+            <nav class="flex-1 space-y-1">
                 <a href="{{ route('learn') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('learn') ? 'bg-sky-50 text-sky-600 border-2 border-sky-200' : 'text-slate-600 hover:bg-slate-100' }}">
-                    <span class="text-xl">🗺️</span>
-                    <span>المسار التعليمي</span>
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition {{ request()->routeIs('learn') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="6" cy="19" r="3"/>
+                        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>
+                        <circle cx="18" cy="5" r="3"/>
+                    </svg>
+                    <span>مسار الامتحان</span>
                 </a>
 
                 <a href="{{ route('review') }}"
-                   class="flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('review') ? 'bg-amber-50 text-amber-600 border-2 border-amber-200' : 'text-slate-600 hover:bg-slate-100' }}">
+                   class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition {{ request()->routeIs('review') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
                     <span class="flex items-center gap-3">
-                        <span class="text-xl">🧠</span>
+                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                            <path d="M9 18h6"/>
+                            <path d="M10 22h4"/>
+                        </svg>
                         <span>المراجعة الذكية</span>
                     </span>
                     <livewire:review-badge />
                 </a>
 
                 <a href="{{ route('glossary') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('glossary') ? 'bg-violet-50 text-violet-600 border-2 border-violet-200' : 'text-slate-600 hover:bg-slate-100' }}">
-                    <span class="text-xl">📖</span>
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition {{ request()->routeIs('glossary') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                    </svg>
                     <span>قاموس المصطلحات</span>
                 </a>
 
                 <a href="{{ route('admin.lectures.import') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('admin.lectures.import') ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-200' : 'text-slate-600 hover:bg-slate-100' }}">
-                    <span class="text-xl">📥</span>
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition {{ request()->routeIs('admin.lectures.import') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="12" y1="18" x2="12" y2="12"/>
+                        <line x1="9" y1="15" x2="15" y2="15"/>
+                    </svg>
                     <span>استيراد المحاضرات</span>
                 </a>
 
                 <a href="{{ route('profile') }}"
-                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('profile') ? 'bg-sky-50 text-sky-700 border-2 border-sky-200' : 'text-slate-600 hover:bg-slate-100' }}">
-                    <span class="text-xl">👤</span>
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition {{ request()->routeIs('profile') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                    </svg>
                     <span>ملفي وإحصائياتي</span>
                 </a>
             </nav>
 
             @auth
-                <div class="pt-4 border-t border-slate-200 space-y-3">
-                    <div class="px-3">
-                        <p class="text-sm font-bold text-slate-700 truncate">{{ auth()->user()->name }}</p>
-                        <p class="text-xs text-slate-400 truncate font-tech" dir="ltr">{{ auth()->user()->email }}</p>
+                <div class="pt-4 border-t border-slate-200/80 space-y-2.5">
+                    <div class="px-2.5 flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0">
+                            {{ mb_substr(auth()->user()->name, 0, 1) }}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate">{{ auth()->user()->name }}</p>
+                            <p class="text-[11px] text-slate-400 truncate font-tech" dir="ltr">{{ auth()->user()->email }}</p>
+                        </div>
                     </div>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="w-full text-right px-4 py-2.5 rounded-xl text-sm font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                            تسجيل الخروج
+                        <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-[#B91C1C] hover:bg-[#FEE2E2]/60 transition cursor-pointer">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                <polyline points="16 17 21 12 16 7"/>
+                                <line x1="21" y1="12" x2="9" y2="12"/>
+                            </svg>
+                            <span>تسجيل الخروج</span>
                         </button>
                     </form>
                 </div>
@@ -74,15 +112,17 @@
         </aside>
 
         {{-- Main Content Area --}}
-        <div class="flex-1 lg:pr-64 flex flex-col min-h-screen pb-20 lg:pb-8">
-            {{-- Top Stats Header --}}
-            <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
-                <div class="max-w-4xl mx-auto flex items-center justify-between gap-4">
-                    <a href="{{ route('learn') }}" class="lg:hidden flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 flex items-center justify-center text-white font-black text-sm">
-                            D
+        <div class="flex-1 lg:pr-64 flex flex-col min-h-screen pb-20 lg:pb-10">
+            {{-- Compact Academic Top Header --}}
+            <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/90 px-4 sm:px-6 py-2.5">
+                <div class="max-w-5xl mx-auto flex items-center justify-between gap-4">
+                    <a href="{{ route('learn') }}" class="lg:hidden flex items-center gap-2 shrink-0">
+                        <div class="w-8 h-8 rounded-lg bg-[#EEF2FF] border border-indigo-200 flex items-center justify-center text-[#4F46E5]">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                            </svg>
                         </div>
-                        <span class="font-black text-emerald-600">DataLingo</span>
+                        <span class="font-bold text-slate-900 font-tech text-xs sm:text-sm" dir="ltr">notbooklm-exam</span>
                     </a>
 
                     <div class="flex-1">
@@ -93,32 +133,46 @@
                 </div>
             </header>
 
-            <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6">
+            <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6">
                 {{ $slot }}
             </main>
         </div>
 
         {{-- Mobile Bottom Navigation --}}
         @auth
-            <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-2 flex items-center justify-around z-30">
-                <a href="{{ route('learn') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('learn') ? 'text-sky-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
-                    <span class="text-xl">🗺️</span>
-                    <span class="text-xs">المسار</span>
+            <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/90 px-2 py-1.5 flex items-center justify-around z-30">
+                <a href="{{ route('learn') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('learn') ? 'text-[#4F46E5] font-bold' : 'text-slate-500 font-medium' }}">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="6" cy="19" r="3"/>
+                        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>
+                        <circle cx="18" cy="5" r="3"/>
+                    </svg>
+                    <span class="text-[11px]">المسار</span>
                 </a>
-                <a href="{{ route('review') }}" class="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('review') ? 'text-amber-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
-                    <span class="text-xl">🧠</span>
-                    <span class="text-xs">المراجعة</span>
-                    <span class="absolute -top-1 left-0">
+                <a href="{{ route('review') }}" class="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('review') ? 'text-[#4F46E5] font-bold' : 'text-slate-500 font-medium' }}">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                        <path d="M9 18h6"/>
+                        <path d="M10 22h4"/>
+                    </svg>
+                    <span class="text-[11px]">المراجعة</span>
+                    <span class="absolute -top-0.5 left-0">
                         <livewire:review-badge />
                     </span>
                 </a>
-                <a href="{{ route('glossary') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('glossary') ? 'text-violet-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
-                    <span class="text-xl">📖</span>
-                    <span class="text-xs">القاموس</span>
+                <a href="{{ route('glossary') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('glossary') ? 'text-[#4F46E5] font-bold' : 'text-slate-500 font-medium' }}">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                    </svg>
+                    <span class="text-[11px]">القاموس</span>
                 </a>
-                <a href="{{ route('profile') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('profile') ? 'text-sky-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
-                    <span class="text-xl">👤</span>
-                    <span class="text-xs">ملفي</span>
+                <a href="{{ route('profile') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('profile') ? 'text-[#4F46E5] font-bold' : 'text-slate-500 font-medium' }}">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                    <span class="text-[11px]">ملفي</span>
                 </a>
             </nav>
         @endauth

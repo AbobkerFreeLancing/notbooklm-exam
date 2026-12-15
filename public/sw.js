@@ -1,4 +1,4 @@
-const CACHE_NAME = 'datalingo-offline-v1';
+const CACHE_NAME = 'notbooklm-exam-offline-v1';
 const CORE_URLS = [
     '/glossary',
     '/manifest.json',
