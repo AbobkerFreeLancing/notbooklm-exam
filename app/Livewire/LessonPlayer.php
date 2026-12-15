@@ -8,9 +8,11 @@ use App\Models\Question;
 use App\Models\Term;
 use App\Services\GamificationService;
 use App\Services\SpacedRepetitionService;
+use App\Services\WordDictionaryService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -20,6 +22,8 @@ use Livewire\Component;
 class LessonPlayer extends Component
 {
     public const int REVIEW_XP_PER_CORRECT = 5;
+
+    public const int INITIAL_HINTS = 3;
 
     public ?Lesson $lesson = null;
 
@@ -58,6 +62,23 @@ class LessonPlayer extends Component
     public array $matchWrongPair = [];
 
     public int $matchMistakes = 0;
+
+    public int $hintsRemaining = self::INITIAL_HINTS;
+
+    public bool $hintUsedForCurrent = false;
+
+    public ?string $activeHintBox = null;
+
+    public ?string $hintErrorMessage = null;
+
+    /** @var array<int, string> */
+    public array $eliminatedOptions = [];
+
+    /** @var array{left?: string, right?: string} */
+    public array $hintedMatchPair = [];
+
+    /** @var array{word: string, translation: string, explanation: string}|null */
+    public ?array $inspectedWord = null;
 
     public bool $checked = false;
 
@@ -125,6 +146,7 @@ class LessonPlayer extends Component
         }
 
         $this->correctCount = 0;
+        $this->hintsRemaining = self::INITIAL_HINTS;
         $this->completed = false;
         $this->failedOutOfHearts = false;
         $this->completionSummary = [];
@@ -209,6 +231,66 @@ class LessonPlayer extends Component
     public function clearMatchError(): void
     {
         $this->matchWrongPair = [];
+    }
+
+    public function inspectWord(string $word, WordDictionaryService $dictionaryService): void
+    {
+        $entry = $dictionaryService->lookup($word);
+        if ($entry['word'] === '') {
+            return;
+        }
+
+        $this->inspectedWord = $entry;
+        $this->dispatch('speak-term', text: $entry['word']);
+    }
+
+    public function closeWordPopover(): void
+    {
+        $this->inspectedWord = null;
+    }
+
+    public function useHint(): void
+    {
+        if ($this->checked || $this->failedOutOfHearts || $this->hintUsedForCurrent || $this->hintsRemaining <= 0) {
+            return;
+        }
+
+        $questionData = $this->questions[$this->currentIndex] ?? null;
+        if (! $questionData) {
+            return;
+        }
+
+        $question = Question::query()->with('term')->find($questionData['id']);
+        if (! $question) {
+            return;
+        }
+
+        $this->hintsRemaining--;
+        $this->hintUsedForCurrent = true;
+        $this->hintErrorMessage = null;
+
+        $this->activeHintBox = $this->buildSmartHint($question, $questionData);
+    }
+
+    public function buyExtraHint(GamificationService $gamificationService): void
+    {
+        if ($this->hintsRemaining > 0) {
+            return;
+        }
+
+        $user = Auth::user();
+        if (! $user) {
+            return;
+        }
+
+        try {
+            $gamificationService->spendXpForHint($user);
+            $this->hintsRemaining += 1;
+            $this->hintErrorMessage = null;
+            $this->dispatch('stats-updated');
+        } catch (InvalidArgumentException $e) {
+            $this->hintErrorMessage = $e->getMessage();
+        }
     }
 
     public function checkAnswer(
@@ -353,7 +435,9 @@ class LessonPlayer extends Component
      */
     private function mapQuestions(Collection $questions): void
     {
-        $this->questions = $questions->map(function (Question $q): array {
+        $dictionary = app(WordDictionaryService::class);
+
+        $this->questions = $questions->map(function (Question $q) use ($dictionary): array {
             $matchPairs = [];
             $matchLeft = [];
             $matchRight = [];
@@ -376,11 +460,19 @@ class LessonPlayer extends Component
                 shuffle($matchRight);
             }
 
+            if ($q->type === QuestionType::FillBlank) {
+                $segments = explode('___', $q->prompt);
+                $promptParts = array_map(fn (string $seg): array => $dictionary->tokenizeForDisplay($seg), $segments);
+            } else {
+                $promptParts = [$dictionary->tokenizeForDisplay($q->prompt)];
+            }
+
             return [
                 'id' => $q->id,
                 'term_id' => $q->term_id,
                 'type' => $q->type->value,
                 'prompt' => $q->prompt,
+                'prompt_parts' => $promptParts,
                 'options' => $q->options ?? [],
                 'hint' => $q->hint,
                 'audio_url' => $q->audio_url ?: $q->term?->audio_url,
@@ -401,11 +493,83 @@ class LessonPlayer extends Component
         $this->matchedPairs = [];
         $this->matchWrongPair = [];
         $this->matchMistakes = 0;
+        $this->hintUsedForCurrent = false;
+        $this->activeHintBox = null;
+        $this->hintErrorMessage = null;
+        $this->eliminatedOptions = [];
+        $this->hintedMatchPair = [];
+        $this->inspectedWord = null;
         $this->checked = false;
         $this->isCorrect = false;
         $this->feedbackCorrectAnswer = '';
         $this->feedbackArabicExplanation = null;
         $this->feedbackHint = null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $questionData
+     */
+    private function buildSmartHint(Question $question, array $questionData): string
+    {
+        if ($question->type === QuestionType::MultipleChoice) {
+            $options = $questionData['options'] ?? [];
+            $wrongOptions = array_values(array_filter(
+                $options,
+                fn (string $opt): bool => Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
+            ));
+
+            $this->eliminatedOptions = array_slice($wrongOptions, 0, 2);
+            if (in_array($this->selectedAnswer, $this->eliminatedOptions, true)) {
+                $this->selectedAnswer = '';
+            }
+
+            $contextNote = $question->hint ? " ({$question->hint})" : '';
+
+            return 'تم استبعاد خيارين خاطئين لمساعدتك (50/50).'.$contextNote;
+        }
+
+        if ($question->type === QuestionType::FillBlank) {
+            $options = $questionData['options'] ?? [];
+            $wrongOptions = array_values(array_filter(
+                $options,
+                fn (string $opt): bool => Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
+            ));
+            $this->eliminatedOptions = array_slice($wrongOptions, 0, 2);
+
+            $decoded = json_decode((string) $question->correct_answer, true);
+            $target = is_array($decoded) ? (string) ($decoded[0] ?? '') : (string) $question->correct_answer;
+            $firstLetter = mb_strtoupper(mb_substr(trim($target), 0, 1, 'UTF-8'), 'UTF-8');
+            $length = mb_strlen(trim($target), 'UTF-8');
+            $contextNote = $question->hint ? " — {$question->hint}" : '';
+
+            return "يبدأ المصطلح المطلوب بـ {$firstLetter}... ({$length} حرفاً){$contextNote}";
+        }
+
+        if ($question->type === QuestionType::Translation) {
+            $words = preg_split('/\s+/u', trim((string) $question->correct_answer)) ?: [];
+            $revealed = implode(' ', array_slice($words, 0, min(2, count($words))));
+
+            return "أول كلمتين من الترجمة الصحيحة: «{$revealed}»";
+        }
+
+        if ($question->type === QuestionType::WordMatching) {
+            $pairs = $questionData['match_pairs'] ?? [];
+            foreach ($pairs as $en => $ar) {
+                if (! isset($this->matchedPairs[$en])) {
+                    $this->hintedMatchPair = ['left' => $en, 'right' => $ar];
+
+                    return "تلميح المطابقة: تم تمييز زوج متطابق باللون الكهرماني ({$en}).";
+                }
+            }
+
+            return 'تم إكمال جميع الأزواج المتطابقة.';
+        }
+
+        $target = trim((string) $question->correct_answer);
+        $firstLetter = mb_substr($target, 0, 1, 'UTF-8');
+        $length = mb_strlen($target, 'UTF-8');
+
+        return "يبدأ النص المطلوب بـ {$firstLetter}... ({$length} حرفاً).";
     }
 
     private function evaluateMatchPair(

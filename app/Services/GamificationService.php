@@ -20,6 +20,8 @@ class GamificationService
 
     public const int STREAK_FREEZE_COST = 50;
 
+    public const int EXTRA_HINT_XP_COST = 15;
+
     public function __construct(
         private readonly ProgressService $progressService,
     ) {}
@@ -172,6 +174,30 @@ class GamificationService
             $lockedUser->total_xp -= $cost;
             $lockedUser->level = max(1, 1 + intdiv($lockedUser->total_xp, self::XP_PER_LEVEL));
             $lockedUser->streak_freezes += 1;
+            $lockedUser->save();
+
+            return $lockedUser;
+        });
+    }
+
+    /**
+     * Spend XP points to unlock an extra in-lesson hint when free hints are exhausted.
+     */
+    public function spendXpForHint(User $user, int $cost = self::EXTRA_HINT_XP_COST): User
+    {
+        if ($cost < 1) {
+            throw new InvalidArgumentException('Hint cost must be positive.');
+        }
+
+        return DB::transaction(function () use ($user, $cost): User {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->total_xp < $cost) {
+                throw new InvalidArgumentException("تحتاج إلى {$cost} XP على الأقل لاستبدال تلميح إضافي.");
+            }
+
+            $lockedUser->total_xp -= $cost;
+            $lockedUser->level = max(1, 1 + intdiv($lockedUser->total_xp, self::XP_PER_LEVEL));
             $lockedUser->save();
 
             return $lockedUser;

@@ -83,3 +83,7 @@ php artisan storage:link
   ```
 
 <!-- CHECKPOINT id="ckpt_mxop7dg4_b864l7" time="2026-12-15T12:49:09.844Z" note="auto" fixes=0 questions=0 highlights=0 sections="" -->
+
+<!-- CHECKPOINT id="ckpt_mxopk8ee_fp1ma3" time="2026-12-15T12:59:09.830Z" note="auto" fixes=0 questions=0 highlights=0 sections="" -->
+
+<!-- CHECKPOINT id="ckpt_mxopx3d8_xhsha5" time="2026-12-15T13:09:09.836Z" note="auto" fixes=0 questions=0 highlights=0 sections="" -->

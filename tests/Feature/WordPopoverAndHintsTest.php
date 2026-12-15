@@ -1,0 +1,165 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\LessonPlayer;
+use App\Models\Lesson;
+use App\Models\Module;
+use App\Models\Question;
+use App\Models\Term;
+use App\Models\User;
+use App\Services\WordDictionaryService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class WordPopoverAndHintsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_word_dictionary_service_resolves_glossary_and_academic_words(): void
+    {
+        Term::factory()->create([
+            'english_term' => 'Schema',
+            'arabic_translation' => 'المخطط',
+            'explanation' => 'الوصف الهيكلي لقاعدة البيانات.',
+        ]);
+
+        $dictionary = app(WordDictionaryService::class);
+
+        $fromGlossary = $dictionary->lookup('Schema');
+        $this->assertSame('المخطط', $fromGlossary['translation']);
+        $this->assertSame('الوصف الهيكلي لقاعدة البيانات.', $fromGlossary['explanation']);
+
+        $fromBuiltIn = $dictionary->lookup('stored');
+        $this->assertStringContainsString('مُخزَّنة', $fromBuiltIn['translation']);
+
+        $stemmed = $dictionary->lookup('tables');
+        $this->assertSame('جدول', $stemmed['translation']);
+
+        $tokens = $dictionary->tokenizeForDisplay('Data stored in a two-tier model.');
+        $words = collect($tokens)->where('is_word', true)->pluck('text')->values()->all();
+        $this->assertSame(['Data', 'stored', 'in', 'a', 'two-tier', 'model'], $words);
+    }
+
+    public function test_lesson_player_tap_to_translate_popover_fetches_word_and_pronounces_it(): void
+    {
+        $user = User::factory()->create();
+        $module = Module::factory()->create();
+        $lesson = Lesson::factory()->create(['module_id' => $module->id]);
+
+        Question::factory()->fillBlank(
+            prompt: 'The data stored in a database at a particular moment is called a ___.',
+            correctAnswer: 'database instance',
+            options: ['database instance', 'primary key', 'schema definition', 'sequential access'],
+        )->create([
+            'lesson_id' => $lesson->id,
+            'order_index' => 1,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(LessonPlayer::class, ['lesson' => $lesson])
+            ->assertSee('stored')
+            ->call('inspectWord', 'stored')
+            ->assertSet('inspectedWord.word', 'stored')
+            ->assertSet('inspectedWord.translation', 'مُخزَّنة / محفوظة')
+            ->assertDispatched('speak-term', text: 'stored')
+            ->assertSee('مُخزَّنة / محفوظة')
+            ->call('closeWordPopover')
+            ->assertSet('inspectedWord', null);
+    }
+
+    public function test_limited_hints_decrement_block_reuse_and_allow_xp_exchange(): void
+    {
+        $user = User::factory()->create(['total_xp' => 20]);
+        $module = Module::factory()->create();
+        $lesson = Lesson::factory()->create(['module_id' => $module->id]);
+
+        Question::factory()->multipleChoice(
+            prompt: 'What does "Concurrency Control" mean?',
+            options: ['التحكم في التزامن', 'فهرسة البيانات', 'نسخ احتياطي', 'تجزئة الجدول'],
+            correctAnswer: 'التحكم في التزامن',
+        )->create(['lesson_id' => $lesson->id, 'order_index' => 1]);
+
+        Question::factory()->fillBlank(
+            prompt: 'The data stored at a particular moment is a ___.',
+            correctAnswer: 'database instance',
+            options: ['database instance', 'primary key', 'relational model', 'query processor'],
+        )->create(['lesson_id' => $lesson->id, 'order_index' => 2]);
+
+        Question::factory()->translation(
+            prompt: 'Translate: Three-tier architecture',
+            correctAnswer: 'المعمارية ثلاثية الطبقات',
+        )->create(['lesson_id' => $lesson->id, 'options' => ['المعمارية', 'ثلاثية', 'الطبقات', 'البيانات'], 'order_index' => 3]);
+
+        Question::factory()->wordMatching([
+            'Sequential access' => 'الوصول التسلسلي',
+            'Direct access' => 'الوصول المباشر',
+        ])->create(['lesson_id' => $lesson->id, 'order_index' => 4]);
+
+        $this->actingAs($user);
+
+        $player = Livewire::test(LessonPlayer::class, ['lesson' => $lesson])
+            ->assertSet('hintsRemaining', 3);
+
+        // Q1: MultipleChoice hint eliminates 2 wrong options & blocks second hint on same question
+        $player->call('useHint')
+            ->assertSet('hintsRemaining', 2)
+            ->assertSet('hintUsedForCurrent', true);
+        $this->assertCount(2, $player->get('eliminatedOptions'));
+
+        // Calling useHint again on Q1 must not decrement below 2
+        $player->call('useHint')->assertSet('hintsRemaining', 2);
+
+        // Answer Q1 and advance to Q2 (FillBlank)
+        $player->call('selectOption', 'التحكم في التزامن')
+            ->call('checkAnswer')
+            ->call('nextQuestion')
+            ->assertSet('hintUsedForCurrent', false);
+
+        // Q2: FillBlank hint reveals first letter & length (17 chars) -> hintsRemaining = 1
+        $player->call('useHint')
+            ->assertSet('hintsRemaining', 1)
+            ->assertSee('D...')
+            ->assertSee('17');
+
+        // Advance to Q3 (Translation)
+        $player->call('selectOption', 'database instance')
+            ->call('checkAnswer')
+            ->call('nextQuestion');
+
+        // Q3: Translation hint reveals first 2 words -> hintsRemaining = 0
+        $player->call('useHint')
+            ->assertSet('hintsRemaining', 0)
+            ->assertSee('المعمارية ثلاثية');
+
+        // Advance to Q4 (WordMatching)
+        $player->call('addWordFromBank', 0)
+            ->call('addWordFromBank', 1)
+            ->call('addWordFromBank', 2)
+            ->call('checkAnswer')
+            ->call('nextQuestion');
+
+        // At 0 hints, useHint is blocked
+        $player->call('useHint')
+            ->assertSet('hintsRemaining', 0)
+            ->assertSet('hintUsedForCurrent', false);
+
+        // Exchange 15 XP for +1 hint (20 -> 5 XP), then use it on WordMatching!
+        $player->call('buyExtraHint')
+            ->assertSet('hintsRemaining', 1)
+            ->assertDispatched('stats-updated');
+        $this->assertSame(5, $user->fresh()->total_xp);
+
+        $player->call('useHint')
+            ->assertSet('hintsRemaining', 0)
+            ->assertSet('hintUsedForCurrent', true);
+        $this->assertNotEmpty($player->get('hintedMatchPair'));
+
+        // Buying another hint with only 5 XP fails gracefully
+        $player->call('buyExtraHint')
+            ->assertSet('hintsRemaining', 0)
+            ->assertNotSet('hintErrorMessage', null);
+    }
+}

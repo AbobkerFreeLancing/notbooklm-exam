@@ -36,6 +36,15 @@
                 ></div>
             </div>
 
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200/90 text-[#B45309] font-bold text-xs font-tech shadow-2xs" title="التلميحات المتبقية" dir="ltr">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                    <path d="M9 18h6"/>
+                    <path d="M10 22h4"/>
+                </svg>
+                <span>{{ $hintsRemaining }}</span>
+            </div>
+
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200/90 text-[#B91C1C] font-bold text-xs font-tech shadow-2xs" dir="ltr">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
@@ -213,56 +222,162 @@
                         $speechAudioUrl = $currentQuestion['audio_url'] ?? null;
                     @endphp
 
-                    @if($speechText || $speechAudioUrl)
-                        <div class="flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                onclick="speakEnglish(@js($speechText), 0.95, @js($speechAudioUrl))"
-                                title="نطق المصطلح الإنجليزي"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border border-indigo-200/80 text-xs font-bold cursor-pointer transition"
-                            >
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-                                </svg>
-                                @if($currentQuestion['english_term'])
-                                    <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
-                                @else
-                                    <span>استمع</span>
-                                @endif
-                            </button>
-                            <button
-                                type="button"
-                                onclick="speakEnglish(@js($speechText), 0.6, @js($speechAudioUrl))"
-                                title="نطق بطيء"
-                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer transition"
-                            >
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="10"/>
-                                    <polyline points="12 6 12 12 16 14"/>
-                                </svg>
-                                <span>بطيء</span>
-                            </button>
-                        </div>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if(! $checked)
+                            @if($hintsRemaining > 0)
+                                <button
+                                    type="button"
+                                    wire:click="useHint"
+                                    @disabled($hintUsedForCurrent)
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition {{ $hintUsedForCurrent ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#FEF3C7]/70 hover:bg-[#FEF3C7] text-[#B45309] border-amber-200 cursor-pointer' }}"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                                        <path d="M9 18h6"/>
+                                    </svg>
+                                    <span>تلميح ({{ $hintsRemaining }})</span>
+                                </button>
+                            @else
+                                <button
+                                    type="button"
+                                    wire:click="buyExtraHint"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border-indigo-200 cursor-pointer transition"
+                                >
+                                    <span>استبدال تلميح (15 XP)</span>
+                                </button>
+                            @endif
+                        @endif
+
+                        @if($speechText || $speechAudioUrl)
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onclick="speakEnglish(@js($speechText), 0.95, @js($speechAudioUrl))"
+                                    title="نطق المصطلح الإنجليزي"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border border-indigo-200/80 text-xs font-bold cursor-pointer transition"
+                                >
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                                    </svg>
+                                    @if($currentQuestion['english_term'])
+                                        <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
+                                    @else
+                                        <span>استمع</span>
+                                    @endif
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="speakEnglish(@js($speechText), 0.6, @js($speechAudioUrl))"
+                                    title="نطق بطيء"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold cursor-pointer transition"
+                                >
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <polyline points="12 6 12 12 16 14"/>
+                                    </svg>
+                                    <span>بطيء</span>
+                                </button>
+                            </div>
+                        @endif
+                    </div>
                 </div>
 
-                {{-- Question Prompt --}}
-                <div class="space-y-2">
+                @if($hintErrorMessage)
+                    <div class="rounded-xl bg-[#FEE2E2] border border-rose-200 px-3.5 py-2 text-xs font-bold text-[#B91C1C]">
+                        {{ $hintErrorMessage }}
+                    </div>
+                @endif
+
+                @if($activeHintBox)
+                    <div class="rounded-2xl bg-amber-50/80 border border-amber-200 px-4 py-3 text-xs sm:text-sm font-bold text-amber-900 flex items-start gap-2.5">
+                        <svg class="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                            <path d="M9 18h6"/>
+                        </svg>
+                        <span>{{ $activeHintBox }}</span>
+                    </div>
+                @endif
+
+                {{-- Question Prompt with Interactive Tap-to-Translate English Words --}}
+                <div class="relative space-y-2">
                     @if($currentQuestion['type'] === 'fill_blank')
-                        <p class="text-xs font-bold text-slate-400">أكمل العبارة الإنجليزية كما ترد في الامتحان:</p>
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-bold text-slate-400">أكمل العبارة الإنجليزية (انقر على أي كلمة لترجمتها ونطقها):</p>
+                        </div>
                         <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed font-tech text-left bg-[#F8F9FB] rounded-2xl border border-slate-200/80 p-4" dir="ltr">
-                            {!! str_replace(
-                                '___',
-                                '<span class="inline-block min-w-28 px-3 py-0.5 mx-1 rounded-lg border-b-2 border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5] text-center">'.e($selectedAnswer !== '' ? $selectedAnswer : '______').'</span>',
-                                e($currentQuestion['prompt'])
-                            ) !!}
+                            @foreach($currentQuestion['prompt_parts'] ?? [] as $partIndex => $tokens)
+                                @if($partIndex > 0)
+                                    <span class="inline-block min-w-28 px-3 py-0.5 mx-1 rounded-lg border-b-2 border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5] text-center">{{ $selectedAnswer !== '' ? $selectedAnswer : '______' }}</span>
+                                @endif
+                                @foreach($tokens as $token)
+                                    @if($token['is_word'])
+                                        <button
+                                            type="button"
+                                            wire:click="inspectWord(@js($token['text']))"
+                                            class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 transition cursor-pointer"
+                                        >{{ $token['text'] }}</button>
+                                    @else
+                                        <span>{{ $token['text'] }}</span>
+                                    @endif
+                                @endforeach
+                            @endforeach
                         </h1>
                     @else
                         <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
-                            {{ $currentQuestion['prompt'] }}
+                            @foreach($currentQuestion['prompt_parts'][0] ?? [] as $token)
+                                @if($token['is_word'])
+                                    <button
+                                        type="button"
+                                        wire:click="inspectWord(@js($token['text']))"
+                                        dir="ltr"
+                                        class="inline font-tech font-bold border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-1 transition cursor-pointer"
+                                    >{{ $token['text'] }}</button>
+                                @else
+                                    <span>{{ $token['text'] }}</span>
+                                @endif
+                            @endforeach
                         </h1>
+                    @endif
+
+                    {{-- NotebookLM Tap-to-Translate Word Popover --}}
+                    @if($inspectedWord)
+                        <div
+                            x-data
+                            @click.outside="$wire.closeWordPopover()"
+                            class="mt-2 rounded-2xl bg-white border border-indigo-200 shadow-md p-4 space-y-1.5 z-20"
+                        >
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-bold font-tech text-[#4F46E5]" dir="ltr">{{ $inspectedWord['word'] }}</span>
+                                    <span class="text-slate-300">&bull;</span>
+                                    <span class="text-sm font-extrabold text-[#15803D]">{{ $inspectedWord['translation'] }}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onclick="speakEnglish(@js($inspectedWord['word']), 0.95)"
+                                        title="استمع للكلمة"
+                                        class="w-7 h-7 rounded-lg bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] flex items-center justify-center cursor-pointer"
+                                    >
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="closeWordPopover"
+                                        title="إغلاق"
+                                        class="w-7 h-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center cursor-pointer"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">{{ $inspectedWord['explanation'] }}</p>
+                        </div>
                     @endif
                 </div>
 
@@ -273,13 +388,14 @@
                             @foreach($currentQuestion['options'] as $idx => $option)
                                 @php
                                     $isSelected = $selectedAnswer === $option;
+                                    $isEliminated = in_array($option, $eliminatedOptions, true);
                                     $isLatin = (bool) preg_match('/^[A-Za-z0-9\s\-_.,:;()]+$/', (string) $option);
                                 @endphp
                                 <button
                                     type="button"
                                     wire:click="selectOption(@js($option))"
-                                    @disabled($checked)
-                                    class="p-3.5 rounded-2xl border border-b-2 active:border-b active:translate-y-0.5 font-bold text-sm transition cursor-pointer flex items-center justify-between gap-3 {{ $isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5]' : 'bg-white border-slate-200/90 hover:border-indigo-200 hover:bg-[#F8F9FB] text-slate-700' }}"
+                                    @disabled($checked || $isEliminated)
+                                    class="p-3.5 rounded-2xl border border-b-2 font-bold text-sm transition flex items-center justify-between gap-3 {{ $isEliminated ? 'bg-slate-100 border-slate-200 text-slate-400 line-through opacity-50 cursor-not-allowed' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] cursor-pointer active:border-b active:translate-y-0.5' : 'bg-white border-slate-200/90 hover:border-indigo-200 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5') }}"
                                 >
                                     <span class="{{ $isLatin ? 'font-tech text-left' : 'text-right' }}" dir="{{ $isLatin ? 'ltr' : 'rtl' }}">{{ $option }}</span>
                                     <span class="w-6 h-6 rounded-lg border text-[11px] font-bold font-tech flex items-center justify-center shrink-0 {{ $isSelected ? 'border-indigo-300 bg-white text-[#4F46E5]' : 'border-slate-200 bg-[#F8F9FB] text-slate-400' }}">
@@ -395,12 +511,13 @@
                                         $isMatched = isset($matchedPairs[$leftWord]);
                                         $isWrong = ($matchWrongPair['left'] ?? null) === $leftWord;
                                         $isSelected = $selectedLeftKey === $leftWord;
+                                        $isHinted = ($hintedMatchPair['left'] ?? null) === $leftWord;
                                     @endphp
                                     <button
                                         type="button"
                                         wire:click="selectMatchLeft(@js($leftWord))"
                                         @disabled($isMatched || $checked)
-                                        class="w-full text-left px-4 py-3 rounded-2xl border border-b-2 font-tech text-sm font-semibold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')) }}"
+                                        class="w-full text-left px-4 py-3 rounded-2xl border border-b-2 font-tech text-sm font-semibold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : ($isHinted ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5'))) }}"
                                     >
                                         <span>{{ $leftWord }}</span>
                                         @if($isMatched)
@@ -422,12 +539,13 @@
                                         $isMatched = in_array($rightWord, $matchedPairs, true);
                                         $isWrong = ($matchWrongPair['right'] ?? null) === $rightWord;
                                         $isSelected = $selectedRightKey === $rightWord;
+                                        $isHinted = ($hintedMatchPair['right'] ?? null) === $rightWord;
                                     @endphp
                                     <button
                                         type="button"
                                         wire:click="selectMatchRight(@js($rightWord))"
                                         @disabled($isMatched || $checked)
-                                        class="w-full text-right px-4 py-3 rounded-2xl border border-b-2 text-sm font-bold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')) }}"
+                                        class="w-full text-right px-4 py-3 rounded-2xl border border-b-2 text-sm font-bold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : ($isHinted ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5'))) }}"
                                     >
                                         <span>{{ $rightWord }}</span>
                                         @if($isMatched)
