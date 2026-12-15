@@ -10,6 +10,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\WordDictionaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -218,5 +219,43 @@ class WordPopoverAndHintsTest extends TestCase
             ->assertSee('Three-tier')
             ->assertSee('architecture')
             ->assertSee('dir="ltr" style="unicode-bidi: isolate;"', escape: false);
+    }
+
+    public function test_hint_action_executes_with_zero_queries_and_renders_optimistic_ui(): void
+    {
+        $user = User::factory()->create();
+        $module = Module::factory()->create();
+        $lesson = Lesson::factory()->create(['module_id' => $module->id]);
+
+        Question::factory()->multipleChoice(
+            prompt: 'Which mechanism ensures concurrent transaction safety?',
+            options: ['Concurrency control', 'Magnetic tape', 'Random disk', 'Plain text'],
+            correctAnswer: 'Concurrency control',
+        )->create(['lesson_id' => $lesson->id, 'order_index' => 1]);
+
+        $this->actingAs($user);
+
+        $player = Livewire::test(LessonPlayer::class, ['lesson' => $lesson]);
+
+        // Precomputed hint data and optimistic UI hooks are rendered immediately on initial load
+        $questions = $player->get('questions');
+        $this->assertNotEmpty($questions[0]['precomputed_hint']);
+        $this->assertCount(2, $questions[0]['hint_eliminated_options']);
+
+        $player->assertSee('triggerOptimisticHint')
+            ->assertSee('hint-box-')
+            ->assertSee('mc-opt-')
+            ->assertSee('wire:loading', escape: false);
+
+        // Clicking useHint executes ZERO SQL queries on the database
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $player->call('useHint');
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $queries);
+        $player->assertSet('hintsRemaining', 2)
+            ->assertSet('hintUsedForCurrent', true);
     }
 }

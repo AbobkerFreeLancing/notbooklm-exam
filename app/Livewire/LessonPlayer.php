@@ -28,7 +28,7 @@ class LessonPlayer extends Component
 
     public const int INITIAL_HINTS = 3;
 
-    public ?Lesson $lesson = null;
+    public ?int $lessonId = null;
 
     public bool $isReviewMode = false;
 
@@ -108,6 +108,8 @@ class LessonPlayer extends Component
 
     public string $selectedFocusAngle = 'exam_scenarios';
 
+    public ?int $nextHeartMinutes = null;
+
     public function mount(
         ?Lesson $lesson,
         GamificationService $gamificationService,
@@ -118,38 +120,45 @@ class LessonPlayer extends Component
             $this->hearts = max(0, min(GamificationService::MAX_HEARTS, $rechargedUser->hearts));
             if (! $this->isReviewMode && $this->hearts <= 0) {
                 $this->failedOutOfHearts = true;
+                $this->nextHeartMinutes = $gamificationService->minutesUntilNextHeart($rechargedUser);
             }
         }
 
         if ($this->isReviewMode || ! $lesson || ! $lesson->exists) {
             $this->isReviewMode = true;
-            $this->lesson = null;
+            $this->lessonId = null;
             $this->loadReviewQuestions($spacedRepetitionService);
 
             return;
         }
 
-        $this->lesson = $lesson->load(['module', 'questions.term']);
-        $this->selectedFocusAngle = $this->lesson->focus_angle ?: 'exam_scenarios';
+        $lesson->load(['module', 'questions.term']);
+        $this->lessonId = $lesson->id;
+        $this->selectedFocusAngle = $lesson->focus_angle ?: 'exam_scenarios';
 
         if (! $this->failedOutOfHearts && request()->boolean('fresh')) {
-            $this->generateFreshRound(app(GeminiCurriculumService::class), $gamificationService);
+            $this->generateFreshRound(app(GeminiCurriculumService::class), $gamificationService, $lesson);
 
             return;
         }
 
-        $this->mapQuestions($this->lesson->questions);
+        $this->mapQuestions($lesson->questions);
     }
 
     public function generateFreshRound(
         GeminiCurriculumService $geminiService,
         GamificationService $gamificationService,
+        ?Lesson $loadedLesson = null,
     ): void {
-        if ($this->isReviewMode || ! $this->lesson) {
+        if ($this->isReviewMode || ! $this->lessonId) {
             return;
         }
 
-        $this->lesson->loadMissing(['module', 'questions.term']);
+        $lesson = $loadedLesson ?? Lesson::query()->with(['module', 'questions.term'])->find($this->lessonId);
+        if (! $lesson) {
+            return;
+        }
+        $lesson->loadMissing(['module', 'questions.term']);
         $user = Auth::user();
 
         if ($user) {
@@ -164,7 +173,7 @@ class LessonPlayer extends Component
             $this->hearts = GamificationService::MAX_HEARTS;
         }
 
-        $existingQuestions = $this->lesson->questions()->with('term')->get();
+        $existingQuestions = $lesson->questions()->with('term')->get();
         $excludePrompts = [];
         $seenHashes = [];
 
@@ -180,7 +189,7 @@ class LessonPlayer extends Component
         if ($user) {
             $histories = UserQuestionHistory::query()
                 ->where('user_id', $user->id)
-                ->where('lesson_id', $this->lesson->id)
+                ->where('lesson_id', $lesson->id)
                 ->get(['question_hash', 'prompt_preview']);
 
             foreach ($histories as $history) {
@@ -191,7 +200,7 @@ class LessonPlayer extends Component
             }
         }
 
-        $sourceText = $this->resolveLessonSourceText($this->lesson);
+        $sourceText = $this->resolveLessonSourceText($lesson);
         $generated = $geminiService->generateFreshQuestions(
             sourceText: $sourceText,
             excludeQuestions: array_values(array_unique($excludePrompts)),
@@ -211,7 +220,7 @@ class LessonPlayer extends Component
 
             $term = Term::query()->firstOrCreate(
                 [
-                    'module_id' => $this->lesson->module_id,
+                    'module_id' => $lesson->module_id,
                     'english_term' => $en,
                 ],
                 [
@@ -224,7 +233,7 @@ class LessonPlayer extends Component
             $termsByLower[mb_strtolower($en, 'UTF-8')] = $term;
         }
 
-        $nextOrder = ((int) $this->lesson->questions()->max('order_index')) + 1;
+        $nextOrder = ((int) $lesson->questions()->max('order_index')) + 1;
         $createdQuestions = collect();
 
         foreach ($generated['questions'] as $offset => $qRow) {
@@ -234,10 +243,10 @@ class LessonPlayer extends Component
 
             $englishKey = mb_strtolower(trim((string) ($qRow['english_term'] ?? '')), 'UTF-8');
             $termId = $termsByLower[$englishKey]->id
-                ?? Term::query()->where('module_id', $this->lesson->module_id)->value('id');
+                ?? Term::query()->where('module_id', $lesson->module_id)->value('id');
 
             $created = Question::query()->create([
-                'lesson_id' => $this->lesson->id,
+                'lesson_id' => $lesson->id,
                 'term_id' => $termId,
                 'type' => $type,
                 'prompt' => $prompt,
@@ -455,16 +464,11 @@ class LessonPlayer extends Component
             return;
         }
 
-        $question = Question::query()->with('term')->find($questionData['id']);
-        if (! $question) {
-            return;
-        }
-
         $this->hintsRemaining--;
         $this->hintUsedForCurrent = true;
         $this->hintErrorMessage = null;
 
-        $this->activeHintBox = $this->buildSmartHint($question, $questionData);
+        $this->activeHintBox = $this->applyPrecomputedHint($questionData);
     }
 
     public function buyExtraHint(GamificationService $gamificationService): void
@@ -547,6 +551,9 @@ class LessonPlayer extends Component
 
         if (! $this->isReviewMode && $this->hearts <= 0) {
             $this->failedOutOfHearts = true;
+            if ($user = Auth::user()) {
+                $this->nextHeartMinutes = $gamificationService->minutesUntilNextHeart($user);
+            }
 
             return;
         }
@@ -591,16 +598,11 @@ class LessonPlayer extends Component
         return trim($this->selectedAnswer) !== '';
     }
 
-    public function render(GamificationService $gamificationService): View
+    public function render(): View
     {
-        $nextHeartMinutes = null;
-        if ($this->failedOutOfHearts && ($user = Auth::user())) {
-            $nextHeartMinutes = $gamificationService->minutesUntilNextHeart($user->fresh() ?? $user);
-        }
-
         return view('livewire.lesson-player', [
             'currentQuestion' => $this->questions[$this->currentIndex] ?? null,
-            'nextHeartMinutes' => $nextHeartMinutes,
+            'nextHeartMinutes' => $this->nextHeartMinutes,
         ]);
     }
 
@@ -720,6 +722,8 @@ class LessonPlayer extends Component
             $answerIsLatin = ! preg_match('/\p{Arabic}/u', (string) $q->correct_answer)
                 && (bool) preg_match('/[A-Za-z]/', (string) $q->correct_answer);
 
+            $precomputedHint = $this->computeHintPayload($q, $matchPairs);
+
             return [
                 'id' => $q->id,
                 'term_id' => $q->term_id,
@@ -732,6 +736,9 @@ class LessonPlayer extends Component
                 'answer_is_latin' => $answerIsLatin,
                 'options' => $q->options ?? [],
                 'hint' => $q->hint,
+                'precomputed_hint' => $precomputedHint['text'],
+                'hint_eliminated_options' => $precomputedHint['eliminated_options'],
+                'hint_match_pair' => $precomputedHint['match_pair'],
                 'audio_url' => $q->audio_url ?: $q->term?->audio_url,
                 'image_url' => $q->image_url,
                 'english_term' => $q->term?->english_term,
@@ -767,34 +774,39 @@ class LessonPlayer extends Component
     }
 
     /**
-     * @param  array<string, mixed>  $questionData
+     * Precompute smart hint text, 50/50 eliminated options, and match pair once during question mapping
+     * so clicking "Hint" executes with zero database queries.
+     *
+     * @param  array<string, string>  $matchPairs
+     * @return array{text: string, eliminated_options: array<int, string>, match_pair: array{left?: string, right?: string}}
      */
-    private function buildSmartHint(Question $question, array $questionData): string
+    private function computeHintPayload(Question $question, array $matchPairs): array
     {
+        $options = is_array($question->options) ? $question->options : [];
+        $optionLabels = array_values(array_map(
+            fn ($opt): string => is_array($opt) ? (string) ($opt['label'] ?? '') : (string) $opt,
+            $options,
+        ));
+
         if ($question->type === QuestionType::MultipleChoice) {
-            $options = $questionData['options'] ?? [];
             $wrongOptions = array_values(array_filter(
-                $options,
-                fn (string $opt): bool => Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
+                $optionLabels,
+                fn (string $opt): bool => $opt !== '' && Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
             ));
-
-            $this->eliminatedOptions = array_slice($wrongOptions, 0, 2);
-            if (in_array($this->selectedAnswer, $this->eliminatedOptions, true)) {
-                $this->selectedAnswer = '';
-            }
-
             $contextNote = $question->hint ? " ({$question->hint})" : '';
 
-            return 'تم استبعاد خيارين خاطئين لمساعدتك (50/50).'.$contextNote;
+            return [
+                'text' => 'تم استبعاد خيارين خاطئين لمساعدتك (50/50).'.$contextNote,
+                'eliminated_options' => array_slice($wrongOptions, 0, 2),
+                'match_pair' => [],
+            ];
         }
 
         if ($question->type === QuestionType::FillBlank) {
-            $options = $questionData['options'] ?? [];
             $wrongOptions = array_values(array_filter(
-                $options,
-                fn (string $opt): bool => Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
+                $optionLabels,
+                fn (string $opt): bool => $opt !== '' && Question::normalizeText($opt) !== Question::normalizeText((string) $question->correct_answer),
             ));
-            $this->eliminatedOptions = array_slice($wrongOptions, 0, 2);
 
             $decoded = json_decode((string) $question->correct_answer, true);
             $target = is_array($decoded) ? (string) ($decoded[0] ?? '') : (string) $question->correct_answer;
@@ -802,28 +814,86 @@ class LessonPlayer extends Component
             $length = mb_strlen(trim($target), 'UTF-8');
             $contextNote = $question->hint ? " — {$question->hint}" : '';
 
-            return "يبدأ المصطلح المطلوب بـ {$firstLetter}... ({$length} حرفاً){$contextNote}";
+            return [
+                'text' => "يبدأ المصطلح المطلوب بـ {$firstLetter}... ({$length} حرفاً){$contextNote}",
+                'eliminated_options' => array_slice($wrongOptions, 0, 2),
+                'match_pair' => [],
+            ];
         }
 
         if ($question->type === QuestionType::Translation) {
             $words = preg_split('/\s+/u', trim((string) $question->correct_answer)) ?: [];
             $revealed = implode(' ', array_slice($words, 0, min(2, count($words))));
 
-            return "أول كلمتين من الترجمة الصحيحة: «{$revealed}»";
+            return [
+                'text' => "أول كلمتين من الترجمة الصحيحة: «{$revealed}»",
+                'eliminated_options' => [],
+                'match_pair' => [],
+            ];
         }
 
         if ($question->type === QuestionType::Dictation) {
             $words = preg_split('/\s+/u', trim((string) $question->correct_answer)) ?: [];
             $firstWord = $words[0] ?? '';
 
-            return "تبدأ الجملة المسموعة بكلمة ({$firstWord}...) وتضم ".count($words).' كلمات.';
+            return [
+                'text' => "تبدأ الجملة المسموعة بكلمة ({$firstWord}...) وتضم ".count($words).' كلمات.',
+                'eliminated_options' => [],
+                'match_pair' => [],
+            ];
         }
 
         if ($question->type === QuestionType::Speaking) {
-            return $question->hint ?: 'استمع للنطق الصحيح أولاً ثم انطق العبارة بوضوح وبسرعة متوسطة.';
+            return [
+                'text' => $question->hint ?: 'استمع للنطق الصحيح أولاً ثم انطق العبارة بوضوح وبسرعة متوسطة.',
+                'eliminated_options' => [],
+                'match_pair' => [],
+            ];
         }
 
         if ($question->type === QuestionType::WordMatching) {
+            $firstEn = array_key_first($matchPairs);
+            $firstPair = $firstEn !== null ? ['left' => (string) $firstEn, 'right' => (string) $matchPairs[$firstEn]] : [];
+
+            return [
+                'text' => $firstEn !== null
+                    ? "تلميح المطابقة: تم تمييز زوج متطابق باللون الكهرماني ({$firstEn})."
+                    : 'تم إكمال جميع الأزواج المتطابقة.',
+                'eliminated_options' => [],
+                'match_pair' => $firstPair,
+            ];
+        }
+
+        $target = trim((string) $question->correct_answer);
+        $firstLetter = mb_substr($target, 0, 1, 'UTF-8');
+        $length = mb_strlen($target, 'UTF-8');
+
+        return [
+            'text' => "يبدأ النص المطلوب بـ {$firstLetter}... ({$length} حرفاً).",
+            'eliminated_options' => [],
+            'match_pair' => [],
+        ];
+    }
+
+    /**
+     * Apply the precomputed hint state cleanly without hitting the database.
+     *
+     * @param  array<string, mixed>  $questionData
+     */
+    private function applyPrecomputedHint(array $questionData): string
+    {
+        $eliminated = is_array($questionData['hint_eliminated_options'] ?? null)
+            ? $questionData['hint_eliminated_options']
+            : [];
+
+        if ($eliminated !== []) {
+            $this->eliminatedOptions = $eliminated;
+            if (in_array($this->selectedAnswer, $this->eliminatedOptions, true)) {
+                $this->selectedAnswer = '';
+            }
+        }
+
+        if (($questionData['type'] ?? '') === QuestionType::WordMatching->value) {
             $pairs = $questionData['match_pairs'] ?? [];
             foreach ($pairs as $en => $ar) {
                 if (! isset($this->matchedPairs[$en])) {
@@ -836,11 +906,7 @@ class LessonPlayer extends Component
             return 'تم إكمال جميع الأزواج المتطابقة.';
         }
 
-        $target = trim((string) $question->correct_answer);
-        $firstLetter = mb_substr($target, 0, 1, 'UTF-8');
-        $length = mb_strlen($target, 'UTF-8');
-
-        return "يبدأ النص المطلوب بـ {$firstLetter}... ({$length} حرفاً).";
+        return (string) ($questionData['precomputed_hint'] ?? '');
     }
 
     private function evaluateMatchPair(
@@ -877,6 +943,9 @@ class LessonPlayer extends Component
 
                 if ($this->hearts <= 0) {
                     $this->failedOutOfHearts = true;
+                    if ($user) {
+                        $this->nextHeartMinutes = $gamificationService->minutesUntilNextHeart($user);
+                    }
                 }
             }
 
@@ -975,8 +1044,8 @@ class LessonPlayer extends Component
                     'current_streak' => $updatedUser->current_streak,
                     'heart_earned' => $heartEarned,
                 ];
-            } elseif ($this->lesson) {
-                $result = $gamificationService->recordLessonCompletion($user, $this->lesson, $scorePercentage);
+            } elseif ($this->lessonId && ($lesson = Lesson::query()->find($this->lessonId))) {
+                $result = $gamificationService->recordLessonCompletion($user, $lesson, $scorePercentage);
 
                 $this->completionSummary = [
                     'score_percentage' => $scorePercentage,

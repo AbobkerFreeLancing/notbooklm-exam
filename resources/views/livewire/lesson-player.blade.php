@@ -1,6 +1,8 @@
 <div
     class="min-h-screen flex flex-col justify-between bg-[#F8F9FB] overflow-x-clip"
-    x-data
+    x-data="{ optimisticHintCount: null }"
+    @optimistic-hint.window="optimisticHintCount = $event.detail.remaining"
+    @stats-updated.window="optimisticHintCount = null"
     @feedback-tone.window="window.playFeedbackTone($event.detail.isCorrect)"
     @speak-term.window="window.speakEnglish($event.detail.text, 0.95)"
     @match-mismatch.window="setTimeout(() => $wire.clearMatchError(), 700)"
@@ -42,7 +44,7 @@
                     <path d="M9 18h6"/>
                     <path d="M10 22h4"/>
                 </svg>
-                <span>{{ $hintsRemaining }}</span>
+                <span x-text="optimisticHintCount !== null ? optimisticHintCount : {{ $hintsRemaining }}">{{ $hintsRemaining }}</span>
             </div>
 
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200/90 text-[#B91C1C] font-bold text-xs font-tech shadow-2xs" dir="ltr">
@@ -193,7 +195,7 @@
                     >
                         العودة لمسار الامتحان
                     </a>
-                    @if(! $isReviewMode && $lesson)
+                    @if(! $isReviewMode && $lessonId)
                         <button
                             type="button"
                             wire:click="generateFreshRound"
@@ -225,6 +227,19 @@
                     speakingSentence: false,
                     boundaryStart: -1,
                     boundaryEnd: -1,
+                    optimisticHintActive: @js($hintUsedForCurrent),
+                    optimisticHintsLeft: @js($hintsRemaining),
+                    precomputedHint: @js($currentQuestion['precomputed_hint'] ?? ''),
+                    precomputedEliminated: @js($currentQuestion['hint_eliminated_options'] ?? []),
+                    precomputedMatchPair: @js($currentQuestion['hint_match_pair'] ?? []),
+                    triggerOptimisticHint() {
+                        if (this.optimisticHintActive || this.optimisticHintsLeft <= 0) {
+                            return;
+                        }
+                        this.optimisticHintActive = true;
+                        this.optimisticHintsLeft = Math.max(0, this.optimisticHintsLeft - 1);
+                        window.dispatchEvent(new CustomEvent('optimistic-hint', { detail: { remaining: this.optimisticHintsLeft } }));
+                    },
                     toggleSentence(text, audioUrl) {
                         window.speakSentence(text, {
                             slow: this.slowSpeech,
@@ -234,6 +249,7 @@
                         });
                     }
                 }"
+                @stats-updated.window="optimisticHintsLeft = $wire.hintsRemaining"
             >
                 {{-- Top Meta Bar: Question Type & Exam Language Audio --}}
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -261,7 +277,7 @@
                     @endphp
 
                     <div class="flex flex-wrap items-center gap-2">
-                        @if(! $isReviewMode && $lesson && ! $checked)
+                        @if(! $isReviewMode && $lessonId && ! $checked)
                             <button
                                 type="button"
                                 wire:click="generateFreshRound"
@@ -284,20 +300,31 @@
                             @if($hintsRemaining > 0)
                                 <button
                                     type="button"
+                                    @click="triggerOptimisticHint()"
                                     wire:click="useHint"
+                                    wire:loading.attr="disabled"
+                                    wire:target="useHint"
+                                    :disabled="optimisticHintActive || optimisticHintsLeft <= 0"
                                     @disabled($hintUsedForCurrent)
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition {{ $hintUsedForCurrent ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#FEF3C7]/70 hover:bg-[#FEF3C7] text-[#B45309] border-amber-200 cursor-pointer' }}"
+                                    :class="optimisticHintActive || optimisticHintsLeft <= 0 ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#FEF3C7]/70 hover:bg-[#FEF3C7] text-[#B45309] border-amber-200 cursor-pointer'"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition"
                                 >
-                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg wire:loading.remove wire:target="useHint" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
                                         <path d="M9 18h6"/>
                                     </svg>
-                                    <span>تلميح ({{ $hintsRemaining }})</span>
+                                    <svg wire:loading wire:target="useHint" class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+                                    </svg>
+                                    <span>تلميح (<span x-text="optimisticHintsLeft">{{ $hintsRemaining }}</span>)</span>
                                 </button>
                             @else
                                 <button
                                     type="button"
                                     wire:click="buyExtraHint"
+                                    wire:loading.attr="disabled"
+                                    wire:target="buyExtraHint"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border-indigo-200 cursor-pointer transition"
                                 >
                                     <span>استبدال تلميح (15 XP)</span>
@@ -380,13 +407,18 @@
                     </div>
                 @endif
 
-                @if($activeHintBox)
-                    <div class="rounded-2xl bg-amber-50/80 border border-amber-200 px-4 py-3 text-xs sm:text-sm font-bold text-amber-900 flex items-start gap-2.5">
+                @if($activeHintBox || ! empty($currentQuestion['precomputed_hint']))
+                    <div
+                        wire:key="hint-box-{{ $currentQuestion['id'] }}"
+                        x-show="optimisticHintActive || @js((bool) $activeHintBox)"
+                        @if(! $activeHintBox) x-cloak @endif
+                        class="rounded-2xl bg-amber-50/80 border border-amber-200 px-4 py-3 text-xs sm:text-sm font-bold text-amber-900 flex items-start gap-2.5"
+                    >
                         <svg class="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
                             <path d="M9 18h6"/>
                         </svg>
-                        <span>{{ $activeHintBox }}</span>
+                        <span>{{ $activeHintBox ?: ($currentQuestion['precomputed_hint'] ?? '') }}</span>
                     </div>
                 @endif
 
@@ -525,9 +557,12 @@
                                 @endphp
                                 <button
                                     type="button"
+                                    wire:key="mc-opt-{{ $currentQuestion['id'] }}-{{ $idx }}"
                                     wire:click="selectOption(@js($optionLabel))"
+                                    :disabled="@js($checked || $isEliminated) || (optimisticHintActive && precomputedEliminated.includes(@js($optionLabel)))"
                                     @disabled($checked || $isEliminated)
-                                    class="p-3.5 rounded-2xl border border-b-2 font-bold text-sm transition flex items-center justify-between gap-3 {{ $isEliminated ? 'bg-slate-100 border-slate-200 text-slate-400 line-through opacity-50 cursor-not-allowed' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] cursor-pointer active:border-b active:translate-y-0.5' : 'bg-white border-slate-200/90 hover:border-indigo-200 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5') }}"
+                                    :class="(@js($isEliminated) || (optimisticHintActive && precomputedEliminated.includes(@js($optionLabel)))) ? 'bg-slate-100 border-slate-200 text-slate-400 line-through opacity-50 cursor-not-allowed' : @js($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] cursor-pointer active:border-b active:translate-y-0.5' : 'bg-white border-slate-200/90 hover:border-indigo-200 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5')"
+                                    class="p-3.5 rounded-2xl border border-b-2 font-bold text-sm transition flex items-center justify-between gap-3"
                                 >
                                     <div class="flex items-center gap-3 min-w-0">
                                         @if($optionImage)
@@ -605,6 +640,7 @@
                             @forelse($selectedWordIndices as $pos => $optionIdx)
                                 <button
                                     type="button"
+                                    wire:key="wb-sel-{{ $currentQuestion['id'] }}-{{ $pos }}-{{ $optionIdx }}"
                                     wire:click="removeWordFromAnswer({{ $pos }})"
                                     @disabled($checked)
                                     class="px-3.5 py-1.5 rounded-xl bg-white border border-b-2 active:border-b active:translate-y-0.5 border-indigo-200 text-slate-800 font-bold text-sm hover:bg-[#FEE2E2]/50 transition cursor-pointer {{ $answerIsLatin ? 'font-tech' : '' }}"
@@ -626,6 +662,7 @@
                                 @endphp
                                 <button
                                     type="button"
+                                    wire:key="wb-opt-{{ $currentQuestion['id'] }}-{{ $optIdx }}"
                                     wire:click="addWordFromBank({{ $optIdx }})"
                                     @disabled($checked || $isUsed)
                                     class="px-3.5 py-2 rounded-xl border border-b-2 font-bold text-sm transition {{ $answerIsLatin ? 'font-tech' : '' }} {{ $isUsed ? 'bg-slate-100 border-slate-200 text-transparent select-none cursor-default' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5' }}"
@@ -812,9 +849,11 @@
                                     @endphp
                                     <button
                                         type="button"
+                                        wire:key="match-l-{{ $currentQuestion['id'] }}-{{ $loop->index }}"
                                         wire:click="selectMatchLeft(@js($leftWord))"
                                         @disabled($isMatched || $checked)
-                                        class="w-full text-left px-4 py-3 rounded-2xl border border-b-2 font-tech text-sm font-semibold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : ($isHinted ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5'))) }}"
+                                        :class="(!@js($isMatched || $isWrong || $isSelected) && (@js($isHinted) || (optimisticHintActive && precomputedMatchPair && precomputedMatchPair.left === @js($leftWord)))) ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : @js($isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')))"
+                                        class="w-full text-left px-4 py-3 rounded-2xl border border-b-2 font-tech text-sm font-semibold transition flex items-center justify-between gap-2"
                                     >
                                         <span>{{ $leftWord }}</span>
                                         @if($isMatched)
@@ -840,9 +879,11 @@
                                     @endphp
                                     <button
                                         type="button"
+                                        wire:key="match-r-{{ $currentQuestion['id'] }}-{{ $loop->index }}"
                                         wire:click="selectMatchRight(@js($rightWord))"
                                         @disabled($isMatched || $checked)
-                                        class="w-full text-right px-4 py-3 rounded-2xl border border-b-2 text-sm font-bold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : ($isHinted ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5'))) }}"
+                                        :class="(!@js($isMatched || $isWrong || $isSelected) && (@js($isHinted) || (optimisticHintActive && precomputedMatchPair && precomputedMatchPair.right === @js($rightWord)))) ? 'bg-[#FEF3C7]/70 border-amber-300 text-[#B45309] cursor-pointer' : @js($isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')))"
+                                        class="w-full text-right px-4 py-3 rounded-2xl border border-b-2 text-sm font-bold transition flex items-center justify-between gap-2"
                                     >
                                         <span>{{ $rightWord }}</span>
                                         @if($isMatched)
@@ -879,10 +920,13 @@
                         <button
                             type="button"
                             wire:click="checkAnswer"
+                            wire:loading.attr="disabled"
+                            wire:target="checkAnswer"
                             @disabled(! $this->canCheck())
-                            class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm transition {{ $this->canCheck() ? 'bg-[#4F46E5] hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed' }}"
+                            class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm transition inline-flex items-center justify-center gap-2 {{ $this->canCheck() ? 'bg-[#4F46E5] hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed' }}"
                         >
-                            تحقق من الإجابة
+                            <span wire:loading.remove wire:target="checkAnswer">تحقق من الإجابة</span>
+                            <span wire:loading wire:target="checkAnswer">جاري التحقق...</span>
                         </button>
                     @endif
                 @elseif($isCorrect)
