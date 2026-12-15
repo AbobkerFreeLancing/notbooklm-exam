@@ -9,10 +9,11 @@ class QuestionGeneratorService
 {
     /**
      * Generate draft interactive questions (multiple_choice, translation, fill_blank)
-     * from extracted lecture chunks and vocabulary terms.
+     * from extracted lecture chunks and vocabulary terms, guaranteeing no duplicate questions.
      *
      * @param  array<int, array{index: int, title: string, content: string}>  $chunks
-     * @param  array<int, array{english_term: string, arabic_translation: string, phonetic: string|null, context_example: string, explanation: string}>  $terms
+     * @param  array<int, array<string, mixed>>  $terms
+     * @param  array<int, string>  $existingSignatures
      * @return array<int, array{
      *     english_term: string,
      *     type: string,
@@ -22,7 +23,7 @@ class QuestionGeneratorService
      *     hint: string
      * }>
      */
-    public function generateDraftQuestions(array $chunks, array $terms): array
+    public function generateDraftQuestions(array $chunks, array $terms, array $existingSignatures = []): array
     {
         if ($terms === []) {
             return [];
@@ -63,6 +64,8 @@ class QuestionGeneratorService
             ->values();
 
         $questions = [];
+        $seenTerms = [];
+        $seenSignatures = array_fill_keys($existingSignatures, true);
         $typesCycle = [
             QuestionType::MultipleChoice,
             QuestionType::Translation,
@@ -70,12 +73,14 @@ class QuestionGeneratorService
         ];
 
         foreach ($terms as $index => $term) {
-            $english = trim((string) ($term['english_term'] ?? ''));
-            $arabic = trim((string) ($term['arabic_translation'] ?? ''));
+            $english = trim((string) ($term['english_term'] ?? $term['term'] ?? ''));
+            $arabic = trim((string) ($term['arabic_translation'] ?? $term['translation'] ?? ''));
+            $termKey = mb_strtolower($english, 'UTF-8');
 
-            if ($english === '' || $arabic === '') {
+            if ($english === '' || $arabic === '' || isset($seenTerms[$termKey])) {
                 continue;
             }
+            $seenTerms[$termKey] = true;
 
             $explanation = trim((string) ($term['explanation'] ?? ''));
             if ($explanation === '') {
@@ -87,16 +92,29 @@ class QuestionGeneratorService
             $secondaryType = $typesCycle[($index + 1) % 3];
 
             foreach ([$primaryType, $secondaryType] as $type) {
-                $questions[] = match ($type) {
+                $candidate = match ($type) {
                     QuestionType::MultipleChoice => $this->buildMultipleChoice($english, $arabic, $explanation, $arabicPool->all()),
                     QuestionType::Translation => $this->buildTranslation($english, $arabic, $explanation, $arabicPool->all()),
-                    QuestionType::FillBlank => $this->buildFillBlank($english, $term['context_example'] ?? '', $chunks, $explanation, $englishPool->all()),
+                    QuestionType::FillBlank => $this->buildFillBlank($english, (string) ($term['context_example'] ?? ''), $chunks, $explanation, $englishPool->all()),
                     default => $this->buildMultipleChoice($english, $arabic, $explanation, $arabicPool->all()),
                 };
+
+                $signature = self::questionSignature($candidate['type'], $candidate['prompt']);
+                if (isset($seenSignatures[$signature])) {
+                    continue;
+                }
+
+                $seenSignatures[$signature] = true;
+                $questions[] = $candidate;
             }
         }
 
         return $questions;
+    }
+
+    public static function questionSignature(string $type, string $prompt): string
+    {
+        return mb_strtolower(trim($type).'|'.preg_replace('/\s+/u', ' ', trim($prompt)), 'UTF-8');
     }
 
     /**

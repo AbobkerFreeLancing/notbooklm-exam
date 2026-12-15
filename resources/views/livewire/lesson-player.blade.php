@@ -32,6 +32,23 @@
         </div>
     </header>
 
+    @if($isReviewMode && ! $completed)
+        <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 pb-2">
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-800">
+                <span>
+                    @if($focusTermTitle)
+                        🎯 تدريب سريع على المصطلح: <span class="font-tech" dir="ltr">{{ $focusTermTitle }}</span>
+                    @else
+                        📋 الأسئلة المستحقة للمراجعة اليوم: <span class="font-black font-tech" dir="ltr">{{ $dueSummaryCount }}</span>
+                    @endif
+                </span>
+                <span class="px-2.5 py-0.5 rounded-lg bg-white border border-amber-200 text-amber-700 font-black font-tech" dir="ltr">
+                    ⭐ +{{ $sessionXpEarned }} XP
+                </span>
+            </div>
+        </div>
+    @endif
+
     {{-- Main Question / Summary Content --}}
     <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-36 flex flex-col justify-center">
         @if($isReviewMode && count($questions) === 0 && ! $completed)

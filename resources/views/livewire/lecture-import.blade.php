@@ -137,9 +137,15 @@
                                 <label class="block text-[11px] font-bold text-slate-400">الترجمة العربية</label>
                                 <input type="text" wire:model="draftTerms.{{ $tIdx }}.arabic_translation" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold">
                             </div>
-                            <div class="md:col-span-5">
-                                <label class="block text-[11px] font-bold text-slate-400">مثال السياق</label>
-                                <input type="text" wire:model="draftTerms.{{ $tIdx }}.context_example" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-tech">
+                            <div class="md:col-span-5 space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-400">الشرح المبسط بالعربية</label>
+                                    <input type="text" wire:model="draftTerms.{{ $tIdx }}.explanation" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-400">مثال السياق</label>
+                                    <input type="text" wire:model="draftTerms.{{ $tIdx }}.context_example" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-tech">
+                                </div>
                             </div>
                             <div class="md:col-span-1 flex justify-end">
                                 <button type="button" wire:click="removeTerm({{ $tIdx }})" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-black cursor-pointer">

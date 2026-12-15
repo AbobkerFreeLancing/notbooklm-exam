@@ -7,11 +7,15 @@ use App\Services\GamificationService;
 use App\Services\SpacedRepetitionService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 
 #[Layout('layouts.lesson')]
 #[Title('المراجعة الذكية — DataLingo')]
 class SmartReview extends LessonPlayer
 {
+    #[Url(as: 'term')]
+    public ?int $focusTermId = null;
+
     public function mount(
         ?Lesson $lesson,
         GamificationService $gamificationService,

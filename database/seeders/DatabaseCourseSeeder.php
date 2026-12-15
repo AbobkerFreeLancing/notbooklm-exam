@@ -40,6 +40,7 @@ class DatabaseCourseSeeder extends Seeder
                     'module_id' => $module->id,
                     'english_term' => $termSpec['english_term'],
                     'arabic_translation' => $termSpec['arabic_translation'],
+                    'explanation' => $termSpec['explanation'] ?? "يشير المصطلح {$termSpec['english_term']} إلى: {$termSpec['arabic_translation']}.",
                     'phonetic' => $termSpec['phonetic'],
                     'audio_url' => null,
                     'context_example' => $termSpec['context_example'],

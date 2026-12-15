@@ -2,7 +2,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-black text-slate-800">📖 قاموس المصطلحات التقنية</h1>
-            <p class="text-sm text-slate-500 mt-1">ابحث عن مصطلحات قواعد البيانات واستمع إلى نطقها الإنجليزي الصحيح.</p>
+            <p class="text-sm text-slate-500 mt-1">ابحث في المصطلح الإنجليزي أو الترجمة العربية أو الشرح، وتدرّب على أي مصطلح فوراً.</p>
         </div>
         <span class="self-start px-3 py-1.5 rounded-xl bg-violet-100 text-violet-700 text-xs font-black font-tech" dir="ltr">
             {{ $terms->count() }} terms
@@ -15,7 +15,7 @@
             <input
                 type="text"
                 wire:model.live.debounce.250ms="search"
-                placeholder="ابحث بالمصطلح الإنجليزي أو الترجمة العربية..."
+                placeholder="ابحث بالمصطلح الإنجليزي أو الترجمة العربية أو الشرح..."
                 class="w-full rounded-2xl border-2 border-slate-200 focus:border-violet-500 focus:outline-none px-4 py-3 text-sm font-semibold"
             >
         </div>
@@ -43,6 +43,10 @@
     {{-- Terms Grid --}}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @forelse($terms as $term)
+            @php
+                $sr = $term->spacedRepetitions->first();
+                $reviewCount = $sr?->repetitions ?? 0;
+            @endphp
             <article class="bg-white rounded-3xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-3 hover:border-violet-300 transition shadow-sm">
                 <div class="flex items-start justify-between gap-3">
                     <div dir="ltr" class="text-left">
@@ -62,22 +66,43 @@
                     </button>
                 </div>
 
-                <div>
+                <div class="space-y-2">
                     <p class="text-base font-extrabold text-emerald-700">{{ $term->arabic_translation }}</p>
+
+                    @if($term->explanation)
+                        <p class="text-xs font-semibold text-slate-600 leading-relaxed">
+                            💡 {{ $term->explanation }}
+                        </p>
+                    @endif
+
                     @if($term->context_example)
-                        <p class="text-xs text-slate-500 mt-2 leading-relaxed bg-slate-50 rounded-xl p-2.5 font-tech" dir="ltr">
+                        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 rounded-xl p-2.5 font-tech" dir="ltr">
                             {{ $term->context_example }}
                         </p>
                     @endif
                 </div>
 
-                @if($term->module)
-                    <div class="pt-1">
-                        <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold">
-                            {{ $term->module->title_ar }}
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @if($term->module)
+                            <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold">
+                                {{ $term->module->title_ar }}
+                            </span>
+                        @endif
+                        <span class="inline-block px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold">
+                            تمت مراجعته: {{ $reviewCount }} مرة
                         </span>
                     </div>
-                @endif
+
+                    @if($term->questions_count > 0)
+                        <a
+                            href="{{ route('review', ['term' => $term->id]) }}"
+                            class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 border-b-2 border-emerald-700 active:border-b-0 active:translate-y-0.5 text-white text-xs font-black transition"
+                        >
+                            🎯 تدريب سريع
+                        </a>
+                    @endif
+                </div>
             </article>
         @empty
             <div class="md:col-span-2 bg-white rounded-3xl border border-slate-200 p-10 text-center">

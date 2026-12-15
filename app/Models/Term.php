@@ -17,6 +17,7 @@ class Term extends Model
         'module_id',
         'english_term',
         'arabic_translation',
+        'explanation',
         'phonetic',
         'audio_url',
         'context_example',

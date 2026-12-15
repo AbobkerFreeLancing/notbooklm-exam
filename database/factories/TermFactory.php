@@ -22,6 +22,7 @@ class TermFactory extends Factory
             'module_id' => Module::factory(),
             'english_term' => 'Concurrency Control',
             'arabic_translation' => 'التحكم في التزامن',
+            'explanation' => 'آلية لتنسيق تنفيذ المعاملات المتزامنة ومنع تضارب البيانات.',
             'phonetic' => 'kən-ˈkər-ən-sē kən-ˈtrōl',
             'audio_url' => $this->faker->url().'/term.mp3',
             'context_example' => 'Concurrency control prevents lost updates in concurrent transactions.',

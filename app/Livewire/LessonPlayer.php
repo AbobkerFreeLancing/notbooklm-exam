@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\QuestionType;
 use App\Models\Lesson;
 use App\Models\Question;
+use App\Models\Term;
 use App\Services\GamificationService;
 use App\Services\SpacedRepetitionService;
 use Illuminate\Contracts\View\View;
@@ -18,9 +19,19 @@ use Livewire\Component;
 #[Title('الدرس التفاعلي — DataLingo')]
 class LessonPlayer extends Component
 {
+    public const int REVIEW_XP_PER_CORRECT = 5;
+
     public ?Lesson $lesson = null;
 
     public bool $isReviewMode = false;
+
+    public ?int $focusTermId = null;
+
+    public ?string $focusTermTitle = null;
+
+    public int $dueSummaryCount = 0;
+
+    public int $sessionXpEarned = 0;
 
     /** @var array<int, array<string, mixed>> */
     public array $questions = [];
@@ -69,10 +80,7 @@ class LessonPlayer extends Component
         if ($this->isReviewMode || ! $lesson || ! $lesson->exists) {
             $this->isReviewMode = true;
             $this->lesson = null;
-            $dueQuestions = ($user = Auth::user())
-                ? $spacedRepetitionService->getDueQuestions($user, 10)
-                : collect();
-            $this->mapQuestions($dueQuestions);
+            $this->loadReviewQuestions($spacedRepetitionService);
 
             return;
         }
@@ -86,6 +94,7 @@ class LessonPlayer extends Component
         SpacedRepetitionService $spacedRepetitionService,
     ): void {
         $this->currentIndex = 0;
+        $this->sessionXpEarned = 0;
 
         if ($user = Auth::user()) {
             $rechargedUser = $gamificationService->rechargeHearts($user);
@@ -97,7 +106,7 @@ class LessonPlayer extends Component
             $this->hearts = $rechargedUser->hearts;
 
             if ($this->isReviewMode) {
-                $this->mapQuestions($spacedRepetitionService->getDueQuestions($user, 10));
+                $this->loadReviewQuestions($spacedRepetitionService);
             }
         } else {
             $this->hearts = GamificationService::MAX_HEARTS;
@@ -156,13 +165,17 @@ class LessonPlayer extends Component
         $this->isCorrect = $question->checkAnswer($submitted);
         $this->checked = true;
         $this->feedbackCorrectAnswer = $this->formatCorrectAnswer($question->correct_answer);
-        $this->feedbackArabicExplanation = $question->term?->arabic_translation;
+        $this->feedbackArabicExplanation = $question->term?->explanation ?: $question->term?->arabic_translation;
         $this->feedbackHint = $question->hint;
 
         $user = Auth::user();
 
         if ($this->isCorrect) {
             $this->correctCount++;
+            if ($user && $this->isReviewMode) {
+                $gamificationService->awardXp($user, self::REVIEW_XP_PER_CORRECT);
+                $this->sessionXpEarned += self::REVIEW_XP_PER_CORRECT;
+            }
         } elseif ($user) {
             $updatedUser = $gamificationService->loseHeart($user);
             $this->hearts = $updatedUser->hearts;
@@ -242,6 +255,34 @@ class LessonPlayer extends Component
         ]);
     }
 
+    private function loadReviewQuestions(SpacedRepetitionService $spacedRepetitionService): void
+    {
+        $user = Auth::user();
+        if (! $user) {
+            $this->mapQuestions(collect());
+
+            return;
+        }
+
+        if ($this->focusTermId) {
+            $term = Term::query()->find($this->focusTermId);
+            $this->focusTermTitle = $term?->english_term;
+
+            $questions = $term
+                ? Question::query()->with(['term', 'lesson'])->where('term_id', $term->id)->orderBy('order_index')->get()
+                : collect();
+
+            $this->dueSummaryCount = $questions->count();
+            $this->mapQuestions($questions);
+
+            return;
+        }
+
+        $allDue = $spacedRepetitionService->getDueQuestions($user, 100);
+        $this->dueSummaryCount = $allDue->count();
+        $this->mapQuestions($allDue->take(10));
+    }
+
     /**
      * @param  Collection<int, Question>  $questions
      */
@@ -302,9 +343,7 @@ class LessonPlayer extends Component
 
         if ($user) {
             if ($this->isReviewMode) {
-                $xpEarned = $this->correctCount * 5;
-                $updatedUser = $gamificationService->awardXp($user, $xpEarned);
-                $updatedUser = $gamificationService->updateStreak($updatedUser);
+                $updatedUser = $gamificationService->updateStreak($user);
 
                 $heartEarned = false;
                 if ($updatedUser->hearts < GamificationService::MAX_HEARTS && $this->correctCount > 0) {
@@ -316,7 +355,7 @@ class LessonPlayer extends Component
                 $this->completionSummary = [
                     'score_percentage' => $scorePercentage,
                     'passed' => true,
-                    'xp_awarded' => $xpEarned,
+                    'xp_awarded' => $this->sessionXpEarned,
                     'total_xp' => $updatedUser->total_xp,
                     'current_streak' => $updatedUser->current_streak,
                     'heart_earned' => $heartEarned,

@@ -129,7 +129,9 @@ class LectureImportService
                 $seen[$key] = true;
                 $context = $this->extractSentence($fullText, $entry['english_term']) ?? $entry['context_example'];
                 $extracted[] = [
+                    'term' => $entry['english_term'],
                     'english_term' => $entry['english_term'],
+                    'translation' => $entry['arabic_translation'],
                     'arabic_translation' => $entry['arabic_translation'],
                     'phonetic' => $entry['phonetic'],
                     'context_example' => $context,
@@ -146,21 +148,25 @@ class LectureImportService
 
             if (preg_match('/\b'.preg_quote($dbTerm->english_term, '/').'\b/i', $fullText)) {
                 $seen[$lowerKey] = true;
+                $explanation = $dbTerm->explanation ?: "المصطلح {$dbTerm->english_term} يعني {$dbTerm->arabic_translation}.";
                 $extracted[] = [
+                    'term' => $dbTerm->english_term,
                     'english_term' => $dbTerm->english_term,
+                    'translation' => $dbTerm->arabic_translation,
                     'arabic_translation' => $dbTerm->arabic_translation,
                     'phonetic' => $dbTerm->phonetic,
                     'context_example' => $this->extractSentence($fullText, $dbTerm->english_term) ?? ($dbTerm->context_example ?? ''),
-                    'explanation' => "المصطلح {$dbTerm->english_term} يعني {$dbTerm->arabic_translation}.",
+                    'explanation' => $explanation,
                 ];
             }
         }
 
-        // 3. Extract explicit "Term: definition" or "Term - definition" lines from slides
+        // 3. Extract explicit "Term: definition" or bulleted "Term - definition" lines from slides
         foreach ($chunks as $chunk) {
             $lines = explode("\n", $chunk['content']);
             foreach ($lines as $line) {
-                if (preg_match('/^\s*([A-Z][A-Za-z0-9\-\s]{2,40}?)\s*(?::|-|–)\s+(.{10,})$/u', trim($line), $matches)) {
+                $cleanLine = preg_replace('/^\s*[•\-\*]\s*/u', '', trim($line)) ?? trim($line);
+                if (preg_match('/^\s*([A-Z][A-Za-z0-9\-\s]{2,40}?)\s*(?::|-|–|—)\s+(.{10,})$/u', $cleanLine, $matches)) {
                     $candidate = trim($matches[1]);
                     $definition = trim($matches[2]);
                     $lowerKey = mb_strtolower($candidate);
@@ -171,7 +177,9 @@ class LectureImportService
 
                     $seen[$lowerKey] = true;
                     $extracted[] = [
+                        'term' => $candidate,
                         'english_term' => $candidate,
+                        'translation' => $candidate,
                         'arabic_translation' => $candidate,
                         'phonetic' => null,
                         'context_example' => "{$candidate}: {$definition}",
@@ -260,8 +268,8 @@ class LectureImportService
             $termsSaved = 0;
 
             foreach ($termsData as $termRow) {
-                $english = trim((string) ($termRow['english_term'] ?? ''));
-                $arabic = trim((string) ($termRow['arabic_translation'] ?? ''));
+                $english = trim((string) ($termRow['english_term'] ?? $termRow['term'] ?? ''));
+                $arabic = trim((string) ($termRow['arabic_translation'] ?? $termRow['translation'] ?? ''));
 
                 if ($english === '' || $arabic === '') {
                     continue;
@@ -274,16 +282,24 @@ class LectureImportService
                     ],
                     [
                         'arabic_translation' => $arabic,
+                        'explanation' => $termRow['explanation'] ?? null,
                         'phonetic' => $termRow['phonetic'] ?? null,
                         'context_example' => $termRow['context_example'] ?? null,
                     ],
                 );
+
+                if ($term->explanation === null && ! empty($termRow['explanation'])) {
+                    $term->explanation = (string) $termRow['explanation'];
+                    $term->save();
+                }
 
                 $termsByEnglish[mb_strtolower($english)] = $term;
                 $termsSaved++;
             }
 
             $questionsSaved = 0;
+            $seenQuestionSignatures = [];
+
             foreach ($questionsData as $index => $qRow) {
                 $prompt = trim((string) ($qRow['prompt'] ?? ''));
                 $correctAnswer = trim((string) ($qRow['correct_answer'] ?? ''));
@@ -298,6 +314,11 @@ class LectureImportService
                 }
 
                 $type = QuestionType::tryFrom($rawType) ?? QuestionType::MultipleChoice;
+                $signature = QuestionGeneratorService::questionSignature($type->value, $prompt);
+                if (isset($seenQuestionSignatures[$signature])) {
+                    continue;
+                }
+                $seenQuestionSignatures[$signature] = true;
                 $englishKey = mb_strtolower(trim((string) ($qRow['english_term'] ?? '')));
                 $termId = $termsByEnglish[$englishKey]->id ?? null;
 
