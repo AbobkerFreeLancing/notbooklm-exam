@@ -93,6 +93,17 @@
             </div>
         @endif
 
+        <div
+            x-data="{ speechNotice: '' }"
+            @speech-notice.window="speechNotice = ($event.detail && $event.detail.message) ? $event.detail.message : ''; setTimeout(() => { speechNotice = ''; }, 5000);"
+            x-show="speechNotice !== ''"
+            x-cloak
+            class="mb-4 rounded-2xl bg-[#FEF3C7] border border-amber-200 px-4 py-3 text-xs font-bold text-[#B45309] flex items-center justify-between gap-2"
+        >
+            <span x-text="speechNotice"></span>
+            <button type="button" @click="speechNotice = ''" class="text-xs font-extrabold underline cursor-pointer">إغلاق</button>
+        </div>
+
         @if($isReviewMode && count($questions) === 0 && ! $completed)
             <div class="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 text-center space-y-5 shadow-xs">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">

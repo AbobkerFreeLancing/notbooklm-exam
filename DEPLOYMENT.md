@@ -82,6 +82,11 @@ php artisan storage:link
   php vendor/bin/pint --test
   ```
 
+---
+
+## 6. Android Mobile Build (NativePHP)
+For packaging and running **DataLingo** on Android phones or emulators via **NativePHP** (`nativephp/mobile`), including Android SDK / `adb` / Windows 7-Zip prerequisites and `native:run android` / `native:package android` instructions, see [ANDROID_NATIVEPHP.md](ANDROID_NATIVEPHP.md).
+
 <!-- CHECKPOINT id="ckpt_mxop7dg4_b864l7" time="2026-12-15T12:49:09.844Z" note="auto" fixes=0 questions=0 highlights=0 sections="" -->
 
 <!-- CHECKPOINT id="ckpt_mxopk8ee_fp1ma3" time="2026-12-15T12:59:09.830Z" note="auto" fixes=0 questions=0 highlights=0 sections="" -->

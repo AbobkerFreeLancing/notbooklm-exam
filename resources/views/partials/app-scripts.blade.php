@@ -13,15 +13,55 @@
         window.isSpeakingSentence = false;
     };
 
+    window.notifySpeechUnavailable = function (message) {
+        window.dispatchEvent(new CustomEvent('speech-notice', {
+            detail: {
+                message: message || 'النطق الصوتي التلقائي غير مدعوم على هذا الجهاز، يمكنك المتابعة بالقراءة والتدريب.'
+            }
+        }));
+    };
+
+    window.pickEnglishVoice = function () {
+        try {
+            if (!('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+                return null;
+            }
+            const voices = window.speechSynthesis.getVoices() || [];
+            return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en-us'))
+                || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en'))
+                || null;
+        } catch (e) {
+            return null;
+        }
+    };
+
     window.speakEnglish = function (text, rate = 0.95, audioUrl = null) {
         window.stopAllSpeech();
 
         const fallbackToSpeech = function () {
-            if (!('speechSynthesis' in window) || !text) return;
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'en-US';
-            utterance.rate = rate;
-            window.speechSynthesis.speak(utterance);
+            if (!text) return;
+            if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+                window.notifySpeechUnavailable();
+                return;
+            }
+            try {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = rate;
+                const voice = window.pickEnglishVoice();
+                if (voice) {
+                    utterance.voice = voice;
+                }
+                utterance.onerror = function () {
+                    window.notifySpeechUnavailable();
+                };
+                if (typeof window.speechSynthesis.resume === 'function') {
+                    window.speechSynthesis.resume();
+                }
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                window.notifySpeechUnavailable();
+            }
         };
 
         if (audioUrl) {
@@ -77,35 +117,50 @@
             } catch (e) {}
         }
 
-        if (!('speechSynthesis' in window) || !text) {
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined' || !text) {
             if (typeof onStateChange === 'function') onStateChange(false);
+            if (text) window.notifySpeechUnavailable();
             return;
         }
 
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'en-US';
-        utterance.rate = rate;
-
-        window.isSpeakingSentence = true;
-        if (typeof onStateChange === 'function') onStateChange(true);
-
-        utterance.onboundary = function (event) {
-            if (typeof onBoundary === 'function' && typeof event.charIndex === 'number') {
-                const len = typeof event.charLength === 'number' && event.charLength > 0 ? event.charLength : 1;
-                onBoundary(event.charIndex, event.charIndex + len);
+        try {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = rate;
+            const voice = window.pickEnglishVoice();
+            if (voice) {
+                utterance.voice = voice;
             }
-        };
 
-        const finish = function () {
+            window.isSpeakingSentence = true;
+            if (typeof onStateChange === 'function') onStateChange(true);
+
+            utterance.onboundary = function (event) {
+                if (typeof onBoundary === 'function' && typeof event.charIndex === 'number') {
+                    const len = typeof event.charLength === 'number' && event.charLength > 0 ? event.charLength : 1;
+                    onBoundary(event.charIndex, event.charIndex + len);
+                }
+            };
+
+            const finish = function (hadError = false) {
+                window.isSpeakingSentence = false;
+                if (typeof onStateChange === 'function') onStateChange(false);
+                if (typeof onBoundary === 'function') onBoundary(-1, -1);
+                if (hadError) window.notifySpeechUnavailable();
+            };
+
+            utterance.onend = () => finish(false);
+            utterance.onerror = () => finish(true);
+
+            if (typeof window.speechSynthesis.resume === 'function') {
+                window.speechSynthesis.resume();
+            }
+            window.speechSynthesis.speak(utterance);
+        } catch (e) {
             window.isSpeakingSentence = false;
             if (typeof onStateChange === 'function') onStateChange(false);
-            if (typeof onBoundary === 'function') onBoundary(-1, -1);
-        };
-
-        utterance.onend = finish;
-        utterance.onerror = finish;
-
-        window.speechSynthesis.speak(utterance);
+            window.notifySpeechUnavailable();
+        }
     };
 
     window.startSpeechRecognition = function (callbacks = {}) {

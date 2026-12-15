@@ -1,15 +1,21 @@
 {
-    "name": "notbooklm-exam — امتداد الامتحانات والمصطلحات الحديثة",
-    "short_name": "notbooklm-exam",
-    "description": "امتداد لـ Google NotebookLM مخصص للتدريب على الامتحانات وتعلم المصطلحات الحديثة بلغة معينة بنظام التكرار المتباعد.",
+    "name": "DataLingo — notbooklm-exam",
+    "short_name": "DataLingo",
+    "description": "امتداد لـ Google NotebookLM مخصص للتدريب على الامتحانات وتعلم المصطلحات الحديثة بنظام التكرار المتباعد والعمل دون اتصال.",
     "start_url": "/learn",
     "scope": "/",
     "display": "standalone",
     "dir": "rtl",
     "lang": "ar",
-    "background_color": "#f8fafc",
-    "theme_color": "#10b981",
+    "background_color": "#F8F9FB",
+    "theme_color": "#5E4AE3",
     "icons": [
+        {
+            "src": "/icon.png",
+            "sizes": "1024x1024",
+            "type": "image/png",
+            "purpose": "any"
+        },
         {
             "src": "/icons/icon.svg",
             "sizes": "any",

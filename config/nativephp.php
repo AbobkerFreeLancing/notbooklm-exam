@@ -48,7 +48,7 @@ return [
     |
     */
 
-    'app_id' => env('NATIVEPHP_APP_ID'),
+    'app_id' => env('NATIVEPHP_APP_ID', 'site.khadimati.datalingo'),
 
     /*
     |--------------------------------------------------------------------------
@@ -61,7 +61,7 @@ return [
     |
     */
 
-    'deeplink_scheme' => env('NATIVEPHP_DEEPLINK_SCHEME'),
+    'deeplink_scheme' => env('NATIVEPHP_DEEPLINK_SCHEME', 'datalingo'),
 
     /*
     |--------------------------------------------------------------------------
@@ -118,7 +118,7 @@ return [
     |
     */
 
-    'start_url' => env('NATIVEPHP_START_URL', '/'),
+    'start_url' => env('NATIVEPHP_START_URL', '/learn'),
 
     /*
     |--------------------------------------------------------------------------
@@ -141,7 +141,7 @@ return [
     |
     */
 
-    'appearance' => env('NATIVEPHP_APPEARANCE', 'system'),
+    'appearance' => env('NATIVEPHP_APPEARANCE', 'light'),
 
     /*
     |--------------------------------------------------------------------------
@@ -234,9 +234,8 @@ return [
     */
 
     'supported_locales' => [
-        // 'fr',
-        // 'nl',
-        // 'zh-Hans',
+        'ar',
+        'en',
     ],
 
     /*
@@ -420,7 +419,7 @@ return [
         |            compiled with WebP support (falls back to PNG otherwise).
         |
         */
-        'image_format' => env('NATIVEPHP_ANDROID_IMAGE_FORMAT', 'png'),
+        'image_format' => env('NATIVEPHP_ANDROID_IMAGE_FORMAT', 'webp'),
 
         /*
         |--------------------------------------------------------------------------
@@ -443,8 +442,8 @@ return [
         |
         */
         'theme' => [
-            'color_primary' => env('NATIVEPHP_ANDROID_COLOR_PRIMARY', '#04ABA6'),
-            'color_primary_night' => env('NATIVEPHP_ANDROID_COLOR_PRIMARY_NIGHT', '#FFFFFF'),
+            'color_primary' => env('NATIVEPHP_ANDROID_COLOR_PRIMARY', '#5E4AE3'),
+            'color_primary_night' => env('NATIVEPHP_ANDROID_COLOR_PRIMARY_NIGHT', '#EEF2FF'),
             'color_on_primary' => env('NATIVEPHP_ANDROID_COLOR_ON_PRIMARY', '#FFFFFF'),
         ],
 

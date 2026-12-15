@@ -9,6 +9,18 @@
         </span>
     </div>
 
+    {{-- Calm Android WebView / TTS Fallback Notice --}}
+    <div
+        x-data="{ speechNotice: '' }"
+        @speech-notice.window="speechNotice = ($event.detail && $event.detail.message) ? $event.detail.message : ''; setTimeout(() => { speechNotice = ''; }, 5000);"
+        x-show="speechNotice !== ''"
+        x-cloak
+        class="rounded-2xl bg-[#FEF3C7] border border-amber-200 px-4 py-3 text-xs font-bold text-[#B45309] flex items-center justify-between gap-2"
+    >
+        <span x-text="speechNotice"></span>
+        <button type="button" @click="speechNotice = ''" class="text-xs font-extrabold underline cursor-pointer">إغلاق</button>
+    </div>
+
     {{-- Search & Module Filter --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-4 shadow-xs">
         <div class="relative">
@@ -68,7 +80,7 @@
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button
                             type="button"
-                            onclick="speakEnglish(@js($term->english_term), 0.95, @js($term->audio_url))"
+                            @click="window.speakEnglish(@js($term->english_term), 0.95, @js($term->audio_url))"
                             title="استمع للنطق العادي"
                             class="w-9 h-9 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] border border-indigo-200/80 flex items-center justify-center transition cursor-pointer"
                         >
@@ -79,7 +91,7 @@
                         </button>
                         <button
                             type="button"
-                            onclick="speakEnglish(@js($term->english_term), 0.6, @js($term->audio_url))"
+                            @click="window.speakEnglish(@js($term->english_term), 0.6, @js($term->audio_url))"
                             title="استمع ببطء"
                             class="w-9 h-9 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center transition cursor-pointer"
                         >
