@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\OfflineSyncController;
 use App\Livewire\AcademicStories;
 use App\Livewire\AiRoleplay;
 use App\Livewire\ExamRadio;
@@ -42,4 +43,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/adventures', MiniAdventures::class)->name('adventures');
     Route::get('/radio', ExamRadio::class)->name('radio');
     Route::get('/admin/lectures/import', LectureImport::class)->name('admin.lectures.import');
+
+    Route::get('/api/offline/bundle', [OfflineSyncController::class, 'bundle'])->name('offline.bundle');
+    Route::post('/api/offline/sync', [OfflineSyncController::class, 'sync'])->name('offline.sync');
+    Route::post('/api/offline/refresh-questions', [OfflineSyncController::class, 'refreshQuestions'])->name('offline.refresh');
 });

@@ -180,6 +180,17 @@
             </header>
 
             <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
+                <div
+                    x-data="{ syncBanner: '' }"
+                    @offline-sync-complete.window="if ($event.detail && $event.detail.message) { syncBanner = $event.detail.message; setTimeout(() => { syncBanner = ''; }, 7000); }"
+                    x-show="syncBanner !== ''"
+                    x-cloak
+                    class="mb-4 rounded-2xl bg-[#DCFCE7] border border-emerald-200 px-4 py-3 text-xs sm:text-sm font-bold text-[#15803D] flex items-center justify-between gap-3"
+                >
+                    <span x-text="syncBanner"></span>
+                    <button type="button" @click="syncBanner = ''" class="text-xs font-extrabold underline cursor-pointer">إخفاء</button>
+                </div>
+
                 {{ $slot }}
             </main>
         </div>

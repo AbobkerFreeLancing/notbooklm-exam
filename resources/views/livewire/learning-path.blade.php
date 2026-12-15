@@ -333,6 +333,15 @@
                        class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 border border-slate-200/90 text-slate-700 text-xs font-bold transition">
                         <span>+ إضافة مصدر NotebookLM</span>
                     </a>
+
+                    <button
+                        type="button"
+                        x-data="{ syncing: false }"
+                        @click="if (!syncing && window.DataLingoOffline) { syncing = true; window.DataLingoOffline.syncNow({ refreshQuestions: true }).finally(() => { syncing = false; }); }"
+                        class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#DCFCE7]/50 border border-slate-200/90 text-[#15803D] text-xs font-bold cursor-pointer transition"
+                    >
+                        <span x-text="syncing ? 'جاري مزامنة الدفتر...' : 'مزامنة التقدم وتحديث الأسئلة'">مزامنة التقدم وتحديث الأسئلة</span>
+                    </button>
                 </div>
             </div>
 

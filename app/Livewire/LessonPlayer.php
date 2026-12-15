@@ -17,6 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -109,6 +110,14 @@ class LessonPlayer extends Component
     public string $selectedFocusAngle = 'exam_scenarios';
 
     public ?int $nextHeartMinutes = null;
+
+    public int $deckVersion = 1;
+
+    /** @var array<string, array{word: string, translation: string, explanation: string}> */
+    public array $wordGlossaryMap = [];
+
+    /** @var array<int, bool> */
+    public array $syncedQuestionResults = [];
 
     public function mount(
         ?Lesson $lesson,
@@ -263,6 +272,8 @@ class LessonPlayer extends Component
 
         if ($createdQuestions->isNotEmpty()) {
             $this->mapQuestions($createdQuestions);
+            $this->deckVersion++;
+            $this->syncedQuestionResults = [];
             $this->currentIndex = 0;
             $this->correctCount = 0;
             $this->sessionXpEarned = 0;
@@ -305,11 +316,110 @@ class LessonPlayer extends Component
         }
 
         $this->correctCount = 0;
+        $this->syncedQuestionResults = [];
+        $this->deckVersion++;
         $this->hintsRemaining = self::INITIAL_HINTS;
         $this->completed = false;
         $this->failedOutOfHearts = false;
         $this->completionSummary = [];
         $this->resetQuestionInput();
+    }
+
+    /**
+     * Background non-rendering sync called after the client evaluates an answer from browser memory.
+     *
+     * @return array{is_correct: bool, hearts: int, xp_earned: int}
+     */
+    #[Renderless]
+    public function syncClientAnswer(
+        int $questionId,
+        mixed $submittedAnswer,
+        int $matchMistakes,
+        bool $hintUsed,
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): array {
+        $question = Question::query()->with('term')->find($questionId);
+        if (! $question) {
+            return ['is_correct' => false, 'hearts' => $this->hearts, 'xp_earned' => $this->sessionXpEarned];
+        }
+
+        if ($hintUsed && $this->hintsRemaining > 0) {
+            $this->hintsRemaining = max(0, $this->hintsRemaining - 1);
+        }
+
+        $isCorrect = $question->checkAnswer($submittedAnswer);
+        $user = Auth::user();
+
+        if (! isset($this->syncedQuestionResults[$questionId])) {
+            $this->syncedQuestionResults[$questionId] = $isCorrect;
+            $this->correctCount = count(array_filter($this->syncedQuestionResults));
+
+            if ($isCorrect) {
+                if ($user && $this->isReviewMode) {
+                    $gamificationService->awardXp($user, self::REVIEW_XP_PER_CORRECT);
+                    $this->sessionXpEarned += self::REVIEW_XP_PER_CORRECT;
+                }
+            } elseif ($question->type !== QuestionType::WordMatching) {
+                if ($user) {
+                    $this->hearts = $gamificationService->loseHeart($user)->hearts;
+                } else {
+                    $this->hearts = max(0, $this->hearts - 1);
+                }
+            }
+        }
+
+        if ($user && $question->term) {
+            $rating = $question->type === QuestionType::WordMatching
+                ? ($matchMistakes === 0 ? 3 : 2)
+                : ($isCorrect ? 3 : 1);
+            $spacedRepetitionService->recordReview($user, $question->term, $rating);
+        }
+
+        $this->recordSeenQuestion($user, $question);
+
+        return [
+            'is_correct' => $isCorrect,
+            'hearts' => $this->hearts,
+            'xp_earned' => $this->sessionXpEarned,
+        ];
+    }
+
+    /**
+     * Background non-rendering sync when a client word-matching mistake costs a heart.
+     */
+    #[Renderless]
+    public function syncClientHeartLoss(GamificationService $gamificationService): void
+    {
+        if ($this->isReviewMode) {
+            return;
+        }
+
+        if ($user = Auth::user()) {
+            $this->hearts = $gamificationService->loseHeart($user)->hearts;
+        } else {
+            $this->hearts = max(0, $this->hearts - 1);
+        }
+    }
+
+    /**
+     * Finalize a lesson/review session evaluated instantly on the client and display official summary.
+     */
+    public function finalizeClientSession(int $hintsRemaining, GamificationService $gamificationService): void
+    {
+        $this->hintsRemaining = max(0, $hintsRemaining);
+
+        if (! $this->isReviewMode && $this->hearts <= 0) {
+            $this->failedOutOfHearts = true;
+            if ($user = Auth::user()) {
+                $this->nextHeartMinutes = $gamificationService->minutesUntilNextHeart($user);
+            }
+            $this->dispatch('stats-updated');
+
+            return;
+        }
+
+        $this->finishSession($gamificationService);
     }
 
     public function selectOption(string $option): void
@@ -640,8 +750,9 @@ class LessonPlayer extends Component
     private function mapQuestions(Collection $questions): void
     {
         $dictionary = app(WordDictionaryService::class);
+        $glossaryMap = [];
 
-        $this->questions = $questions->map(function (Question $q) use ($dictionary): array {
+        $this->questions = $questions->map(function (Question $q) use ($dictionary, &$glossaryMap): array {
             $matchPairs = [];
             $matchLeft = [];
             $matchRight = [];
@@ -723,6 +834,35 @@ class LessonPlayer extends Component
                 && (bool) preg_match('/[A-Za-z]/', (string) $q->correct_answer);
 
             $precomputedHint = $this->computeHintPayload($q, $matchPairs);
+            $expectedAnswer = $this->formatCorrectAnswer((string) $q->correct_answer);
+            $explanationAr = $q->term?->explanation ?: $q->term?->arabic_translation;
+
+            foreach ($promptParts as $segment) {
+                $tokens = $segment['tokens'] ?? (is_array($segment) && isset($segment[0]) ? $segment : []);
+                foreach ($tokens as $tok) {
+                    if (! empty($tok['is_word']) && ! empty($tok['text'])) {
+                        $lowerTok = mb_strtolower((string) $tok['text'], 'UTF-8');
+                        if (! isset($glossaryMap[$lowerTok])) {
+                            $entry = $dictionary->lookup((string) $tok['text']);
+                            if ($entry['word'] !== '') {
+                                $glossaryMap[$lowerTok] = $entry;
+                            }
+                        }
+                    }
+                }
+            }
+
+            foreach ($revealedTokens as $tok) {
+                if (! empty($tok['is_word']) && ! empty($tok['text'])) {
+                    $lowerTok = mb_strtolower((string) $tok['text'], 'UTF-8');
+                    if (! isset($glossaryMap[$lowerTok])) {
+                        $entry = $dictionary->lookup((string) $tok['text']);
+                        if ($entry['word'] !== '') {
+                            $glossaryMap[$lowerTok] = $entry;
+                        }
+                    }
+                }
+            }
 
             return [
                 'id' => $q->id,
@@ -735,6 +875,8 @@ class LessonPlayer extends Component
                 'revealed_tokens' => $revealedTokens,
                 'answer_is_latin' => $answerIsLatin,
                 'options' => $q->options ?? [],
+                'expected_answer' => $expectedAnswer,
+                'explanation_ar' => $explanationAr,
                 'hint' => $q->hint,
                 'precomputed_hint' => $precomputedHint['text'],
                 'hint_eliminated_options' => $precomputedHint['eliminated_options'],
@@ -747,6 +889,8 @@ class LessonPlayer extends Component
                 'match_right' => $matchRight,
             ];
         })->values()->all();
+
+        $this->wordGlossaryMap = $glossaryMap;
     }
 
     private function resetQuestionInput(): void
