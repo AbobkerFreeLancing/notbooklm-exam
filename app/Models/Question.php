@@ -22,6 +22,7 @@ class Question extends Model
         'correct_answer',
         'hint',
         'audio_url',
+        'image_url',
         'order_index',
     ];
 
@@ -60,13 +61,35 @@ class Question extends Model
     {
         return match ($this->type) {
             QuestionType::MultipleChoice => $this->checkMultipleChoice($submittedAnswer),
-            QuestionType::Translation, QuestionType::Listening => $this->checkNormalizedString(
+            QuestionType::Translation, QuestionType::Listening, QuestionType::Dictation => $this->checkNormalizedString(
                 $submittedAnswer,
                 (string) $this->correct_answer,
             ),
             QuestionType::FillBlank => $this->checkFillBlank($submittedAnswer),
             QuestionType::WordMatching => $this->checkWordMatching($submittedAnswer),
+            QuestionType::Speaking => $this->checkSpeaking($submittedAnswer),
         };
+    }
+
+    /**
+     * Compute speech similarity score (0-100) for speaking exercises.
+     */
+    public function speechSimilarity(mixed $submittedAnswer): int
+    {
+        if (! is_string($submittedAnswer) || trim($submittedAnswer) === '') {
+            return 0;
+        }
+
+        $actual = self::normalizeText($submittedAnswer);
+        $expected = self::normalizeText((string) $this->correct_answer);
+
+        if ($actual === '' || $expected === '') {
+            return 0;
+        }
+
+        similar_text($actual, $expected, $percent);
+
+        return (int) round($percent);
     }
 
     private function checkMultipleChoice(mixed $submittedAnswer): bool
@@ -131,6 +154,11 @@ class Question extends Model
         }
 
         return true;
+    }
+
+    private function checkSpeaking(mixed $submittedAnswer): bool
+    {
+        return $this->speechSimilarity($submittedAnswer) >= 75;
     }
 
     private function checkNormalizedString(mixed $submittedAnswer, string $expected): bool

@@ -118,4 +118,35 @@ class QuestionFactory extends Factory
             'audio_url' => null,
         ]);
     }
+
+    public function dictation(
+        string $correctAnswer = 'Concurrency control coordinates simultaneous transactions',
+        ?array $options = null,
+        string $prompt = 'استمع للجملة الإنجليزية واكتب ما تسمعه أو رتبه:',
+        ?string $hint = 'استمع للسرعة البطيئة إذا لم تتضح الكلمات من المرة الأولى.',
+    ): static {
+        return $this->state(fn (): array => [
+            'type' => QuestionType::Dictation,
+            'prompt' => $prompt,
+            'options' => $options,
+            'correct_answer' => $correctAnswer,
+            'hint' => $hint,
+            'audio_url' => null,
+        ]);
+    }
+
+    public function speaking(
+        string $correctAnswer = 'Two-tier architecture connects client directly to server',
+        string $prompt = 'انطق العبارة الإنجليزية التالية بوضوح:',
+        ?string $hint = 'اضغط على زر الاستماع أولاً لمحاكاة النطق الصحيح.',
+    ): static {
+        return $this->state(fn (): array => [
+            'type' => QuestionType::Speaking,
+            'prompt' => $prompt,
+            'options' => null,
+            'correct_answer' => $correctAnswer,
+            'hint' => $hint,
+            'audio_url' => null,
+        ]);
+    }
 }

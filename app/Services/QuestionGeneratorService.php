@@ -70,6 +70,8 @@ class QuestionGeneratorService
             QuestionType::MultipleChoice,
             QuestionType::Translation,
             QuestionType::FillBlank,
+            QuestionType::Dictation,
+            QuestionType::Speaking,
         ];
 
         foreach ($terms as $index => $term) {
@@ -87,15 +89,17 @@ class QuestionGeneratorService
                 $explanation = "يشير المصطلح {$english} في قواعد البيانات إلى: {$arabic}.";
             }
 
-            // Generate 2 complementary question types per term (cycling across all 3 types)
-            $primaryType = $typesCycle[$index % 3];
-            $secondaryType = $typesCycle[($index + 1) % 3];
+            // Generate 2 complementary question types per term (cycling across all skill types)
+            $primaryType = $typesCycle[$index % count($typesCycle)];
+            $secondaryType = $typesCycle[($index + 1) % count($typesCycle)];
 
             foreach ([$primaryType, $secondaryType] as $type) {
                 $candidate = match ($type) {
                     QuestionType::MultipleChoice => $this->buildMultipleChoice($english, $arabic, $explanation, $arabicPool->all()),
                     QuestionType::Translation => $this->buildTranslation($english, $arabic, $explanation, $arabicPool->all()),
                     QuestionType::FillBlank => $this->buildFillBlank($english, (string) ($term['context_example'] ?? ''), $chunks, $explanation, $englishPool->all()),
+                    QuestionType::Dictation => $this->buildDictation($english, (string) ($term['context_example'] ?? ''), $explanation, $englishPool->all()),
+                    QuestionType::Speaking => $this->buildSpeaking($english, $explanation),
                     default => $this->buildMultipleChoice($english, $arabic, $explanation, $arabicPool->all()),
                 };
 
@@ -269,6 +273,52 @@ class QuestionGeneratorService
             'options' => $optionRows,
             'correct_answer' => json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'hint' => 'اربط كل مصطلح كما يرد في الامتحان بمعناه العربي الدقيق.',
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $englishPool
+     * @return array<string, mixed>
+     */
+    private function buildDictation(string $english, string $contextExample, string $explanation, array $englishPool): array
+    {
+        $target = trim($contextExample) !== '' && str_word_count($contextExample) <= 10
+            ? trim($contextExample, '. ')
+            : $english;
+
+        $words = preg_split('/\s+/u', $target) ?: [$english];
+        $distractors = collect($englishPool)
+            ->flatMap(fn (string $phrase): array => preg_split('/\s+/u', trim($phrase)) ?: [])
+            ->reject(fn (string $w): bool => in_array($w, $words, true) || mb_strlen($w) < 2)
+            ->unique()
+            ->take(2)
+            ->values()
+            ->all();
+
+        $options = collect([...$words, ...$distractors])->shuffle()->values()->all();
+
+        return [
+            'english_term' => $english,
+            'type' => QuestionType::Dictation->value,
+            'prompt' => 'استمع للجملة الإنجليزية واكتب ما تسمعه:',
+            'options' => $options,
+            'correct_answer' => $target,
+            'hint' => $explanation,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildSpeaking(string $english, string $explanation): array
+    {
+        return [
+            'english_term' => $english,
+            'type' => QuestionType::Speaking->value,
+            'prompt' => 'انطق المصطلح الإنجليزي التالي بوضوح:',
+            'options' => null,
+            'correct_answer' => $english,
+            'hint' => $explanation,
         ];
     }
 }

@@ -223,9 +223,11 @@
                         <span class="px-2.5 py-1 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-xs font-bold">
                             @switch($currentQuestion['type'])
                                 @case('multiple_choice') اختيار من متعدد @break
-                                @case('translation') ترتيب ترجمة المصطلح @break
+                                @case('translation') ترجمة المصطلح @break
                                 @case('fill_blank') إكمال عبارة الامتحان @break
                                 @case('listening') استماع وكتابة @break
+                                @case('dictation') استماع وإملاء @break
+                                @case('speaking') التحدث والنطق @break
                                 @case('word_matching') لعبة المطابقة بالكلمات @break
                             @endswitch
                         </span>
@@ -456,23 +458,41 @@
                     @endif
                 </div>
 
+                {{-- Optional Visual Diagram / Image --}}
+                @if(! empty($currentQuestion['image_url']))
+                    <div class="rounded-2xl bg-[#F8F9FB] border border-slate-200/80 p-3">
+                        <img
+                            src="{{ $currentQuestion['image_url'] }}"
+                            alt="مخطط توضيحي للسؤال"
+                            class="max-h-44 mx-auto object-contain"
+                        >
+                    </div>
+                @endif
+
                 {{-- Question Interaction Area --}}
                 @if($currentQuestion['type'] === 'multiple_choice' || $currentQuestion['type'] === 'fill_blank')
                     @if(! empty($currentQuestion['options']))
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             @foreach($currentQuestion['options'] as $idx => $option)
                                 @php
-                                    $isSelected = $selectedAnswer === $option;
-                                    $isEliminated = in_array($option, $eliminatedOptions, true);
-                                    $isLatin = (bool) preg_match('/^[A-Za-z0-9\s\-_.,:;()]+$/', (string) $option);
+                                    $optionLabel = is_array($option) ? (string) ($option['label'] ?? '') : (string) $option;
+                                    $optionImage = is_array($option) ? ($option['image_url'] ?? null) : null;
+                                    $isSelected = $selectedAnswer === $optionLabel;
+                                    $isEliminated = in_array($optionLabel, $eliminatedOptions, true);
+                                    $isLatin = (bool) preg_match('/^[A-Za-z0-9\s\-_.,:;()]+$/', $optionLabel);
                                 @endphp
                                 <button
                                     type="button"
-                                    wire:click="selectOption(@js($option))"
+                                    wire:click="selectOption(@js($optionLabel))"
                                     @disabled($checked || $isEliminated)
                                     class="p-3.5 rounded-2xl border border-b-2 font-bold text-sm transition flex items-center justify-between gap-3 {{ $isEliminated ? 'bg-slate-100 border-slate-200 text-slate-400 line-through opacity-50 cursor-not-allowed' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] cursor-pointer active:border-b active:translate-y-0.5' : 'bg-white border-slate-200/90 hover:border-indigo-200 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5') }}"
                                 >
-                                    <span class="{{ $isLatin ? 'font-tech text-left' : 'text-right' }}" dir="{{ $isLatin ? 'ltr' : 'rtl' }}">{{ $option }}</span>
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        @if($optionImage)
+                                            <img src="{{ $optionImage }}" alt="{{ $optionLabel }}" class="w-10 h-10 rounded-lg object-contain bg-white border border-slate-200 p-1 shrink-0">
+                                        @endif
+                                        <span class="{{ $isLatin ? 'font-tech text-left' : 'text-right' }}" dir="{{ $isLatin ? 'ltr' : 'rtl' }}">{{ $optionLabel }}</span>
+                                    </div>
                                     <span class="w-6 h-6 rounded-lg border text-[11px] font-bold font-tech flex items-center justify-center shrink-0 {{ $isSelected ? 'border-indigo-300 bg-white text-[#4F46E5]' : 'border-slate-200 bg-[#F8F9FB] text-slate-400' }}">
                                         {{ $idx + 1 }}
                                     </span>
@@ -493,26 +513,69 @@
                             >
                         </div>
                     @endif
-                @elseif($currentQuestion['type'] === 'translation')
+                @elseif($currentQuestion['type'] === 'translation' || $currentQuestion['type'] === 'dictation')
+                    @php
+                        $isDictation = $currentQuestion['type'] === 'dictation';
+                        $answerIsLatin = $currentQuestion['answer_is_latin'] ?? $isDictation;
+                    @endphp
+
+                    @if($isDictation)
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button
+                                type="button"
+                                @click="toggleSentence(@js($sentenceSpeechText), @js($speechAudioUrl))"
+                                class="px-5 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition"
+                            >
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                </svg>
+                                <span>استمع للإملاء</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="speakEnglish(@js($sentenceSpeechText), 0.7, @js($speechAudioUrl))"
+                                class="px-4 py-2.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer transition"
+                            >
+                                <span>استماع بطيء</span>
+                            </button>
+                        </div>
+                    @endif
+
                     @if(! empty($currentQuestion['options']))
+                        <div class="flex justify-end">
+                            <button
+                                type="button"
+                                wire:click="toggleTranslationMode"
+                                @disabled($checked)
+                                class="text-xs font-bold text-[#4F46E5] hover:underline cursor-pointer"
+                            >
+                                {{ $translationMode === 'word_bank' ? 'التبديل إلى الكتابة الحرة' : 'التبديل إلى بنك الكلمات' }}
+                            </button>
+                        </div>
+                    @endif
+
+                    @if(! empty($currentQuestion['options']) && $translationMode === 'word_bank')
                         {{-- Selected Word Bank Tray --}}
-                        <div class="min-h-20 rounded-2xl border border-dashed border-slate-300 bg-[#F8F9FB] p-4 flex flex-wrap items-center gap-2">
+                        <div class="min-h-20 rounded-2xl border border-dashed border-slate-300 bg-[#F8F9FB] p-4 flex flex-wrap items-center gap-2" dir="{{ $answerIsLatin ? 'ltr' : 'rtl' }}">
                             @forelse($selectedWordIndices as $pos => $optionIdx)
                                 <button
                                     type="button"
                                     wire:click="removeWordFromAnswer({{ $pos }})"
                                     @disabled($checked)
-                                    class="px-3.5 py-1.5 rounded-xl bg-white border border-b-2 active:border-b active:translate-y-0.5 border-indigo-200 text-slate-800 font-bold text-sm hover:bg-[#FEE2E2]/50 transition cursor-pointer"
+                                    class="px-3.5 py-1.5 rounded-xl bg-white border border-b-2 active:border-b active:translate-y-0.5 border-indigo-200 text-slate-800 font-bold text-sm hover:bg-[#FEE2E2]/50 transition cursor-pointer {{ $answerIsLatin ? 'font-tech' : '' }}"
                                 >
                                     {{ $currentQuestion['options'][$optionIdx] ?? '' }}
                                 </button>
                             @empty
-                                <span class="text-xs font-semibold text-slate-400">اختر الكلمات أدناه لبناء الترجمة العربية الدقيقة...</span>
+                                <span class="text-xs font-semibold text-slate-400">
+                                    {{ $isDictation ? 'رتّب الكلمات التي سمعتها بالترتيب الصحيح...' : 'اختر الكلمات أدناه لبناء الترجمة الدقيقة...' }}
+                                </span>
                             @endforelse
                         </div>
 
                         {{-- Available Word Bank Chips --}}
-                        <div class="flex flex-wrap justify-center gap-2 pt-1">
+                        <div class="flex flex-wrap justify-center gap-2 pt-1" dir="{{ $answerIsLatin ? 'ltr' : 'rtl' }}">
                             @foreach($currentQuestion['options'] as $optIdx => $word)
                                 @php
                                     $isUsed = in_array($optIdx, $selectedWordIndices, true);
@@ -521,7 +584,7 @@
                                     type="button"
                                     wire:click="addWordFromBank({{ $optIdx }})"
                                     @disabled($checked || $isUsed)
-                                    class="px-3.5 py-2 rounded-xl border border-b-2 font-bold text-sm transition {{ $isUsed ? 'bg-slate-100 border-slate-200 text-transparent select-none cursor-default' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5' }}"
+                                    class="px-3.5 py-2 rounded-xl border border-b-2 font-bold text-sm transition {{ $answerIsLatin ? 'font-tech' : '' }} {{ $isUsed ? 'bg-slate-100 border-slate-200 text-transparent select-none cursor-default' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-700 cursor-pointer active:border-b active:translate-y-0.5' }}"
                                 >
                                     {{ $word }}
                                 </button>
@@ -532,10 +595,121 @@
                             type="text"
                             wire:model.live="selectedAnswer"
                             @disabled($checked)
-                            placeholder="اكتب الترجمة العربية هنا..."
-                            class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none px-4 py-3 text-sm font-semibold bg-[#F8F9FB]"
+                            dir="{{ $answerIsLatin ? 'ltr' : 'rtl' }}"
+                            placeholder="{{ $isDictation ? 'Type what you heard in English...' : ($answerIsLatin ? 'Type the English translation...' : 'اكتب الترجمة العربية هنا...') }}"
+                            class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none px-4 py-3 text-sm font-semibold bg-[#F8F9FB] {{ $answerIsLatin ? 'font-tech' : '' }}"
                         >
                     @endif
+
+                    @if($isDictation && $checked && ! empty($currentQuestion['revealed_tokens']))
+                        <div class="rounded-2xl bg-[#F8F9FB] border border-slate-200/90 p-4 space-y-1.5">
+                            <p class="text-[11px] font-bold text-slate-400">النص الكامل (انقر على أي كلمة لترجمتها):</p>
+                            <p class="text-sm sm:text-base font-bold font-tech text-slate-800 text-left" dir="ltr" style="unicode-bidi: isolate;">
+                                @foreach($currentQuestion['revealed_tokens'] as $tok)
+                                    @if($tok['is_word'])
+                                        <button
+                                            type="button"
+                                            wire:click="inspectWord(@js($tok['text']))"
+                                            class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 cursor-pointer"
+                                        >{{ $tok['text'] }}</button>
+                                    @else
+                                        <span>{{ $tok['text'] }}</span>
+                                    @endif
+                                @endforeach
+                            </p>
+                        </div>
+                    @endif
+                @elseif($currentQuestion['type'] === 'speaking')
+                    <div
+                        class="space-y-4"
+                        x-data="{
+                            listeningMic: false,
+                            micStatus: '',
+                            startMic() {
+                                this.micStatus = '';
+                                this.listeningMic = true;
+                                window.startSpeechRecognition({
+                                    onResult: (transcript) => {
+                                        this.listeningMic = false;
+                                        $wire.recordSpokenTranscript(transcript);
+                                    },
+                                    onError: () => {
+                                        this.listeningMic = false;
+                                        this.micStatus = 'تعذر التقاط الصوت؛ يمكنك الكتابة أو التقييم الذاتي أدناه.';
+                                    },
+                                    onUnsupported: () => {
+                                        this.listeningMic = false;
+                                        this.micStatus = 'المتصفح لا يدعم التعرف الصوتي المباشر؛ استخدم النطق الذاتي أو الإدخال النصي.';
+                                    },
+                                    onEnd: () => {
+                                        this.listeningMic = false;
+                                    }
+                                });
+                            }
+                        }"
+                    >
+                        @if(! empty($currentQuestion['revealed_tokens']))
+                            <div class="rounded-2xl bg-[#F8F9FB] border border-slate-200/90 p-4 text-left" dir="ltr" style="unicode-bidi: isolate;">
+                                <p class="text-base sm:text-lg font-bold font-tech text-slate-900">
+                                    @foreach($currentQuestion['revealed_tokens'] as $tok)
+                                        @if($tok['is_word'])
+                                            <button
+                                                type="button"
+                                                wire:click="inspectWord(@js($tok['text']))"
+                                                class="inline border-b border-dotted border-indigo-400/70 hover:bg-indigo-50 hover:text-[#4F46E5] rounded px-0.5 cursor-pointer"
+                                            >{{ $tok['text'] }}</button>
+                                        @else
+                                            <span>{{ $tok['text'] }}</span>
+                                        @endif
+                                    @endforeach
+                                </p>
+                            </div>
+                        @endif
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button
+                                type="button"
+                                @click="startMic()"
+                                @disabled($checked)
+                                :class="listeningMic ? 'bg-[#B91C1C] text-white animate-pulse' : 'bg-[#4F46E5] hover:bg-indigo-700 text-white'"
+                                class="px-5 py-3 rounded-xl font-bold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition"
+                            >
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                                    <line x1="12" x2="12" y1="19" y2="22"/>
+                                </svg>
+                                <span x-text="listeningMic ? 'جاري الاستماع لصوتك...' : 'تحدث عبر الميكروفون'">تحدث عبر الميكروفون</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                wire:click="completeSelfSpeakingCheck"
+                                @disabled($checked)
+                                class="px-4 py-3 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm cursor-pointer transition"
+                            >
+                                تقييم ذاتي (نطقتها بوضوح)
+                            </button>
+                        </div>
+
+                        <p x-show="micStatus" x-text="micStatus" class="text-xs font-semibold text-[#B45309]"></p>
+
+                        <input
+                            type="text"
+                            wire:model.live="selectedAnswer"
+                            @disabled($checked)
+                            dir="ltr"
+                            placeholder="Transcript or practice typing..."
+                            class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none px-4 py-2.5 text-sm font-semibold font-tech bg-[#F8F9FB]"
+                        >
+
+                        @if($speakingSimilarity !== null)
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-bold {{ $speakingSimilarity >= 75 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEF3C7] text-[#B45309]' }}">
+                                <span>نسبة تطابق النطق:</span>
+                                <span class="font-tech" dir="ltr">{{ $speakingSimilarity }}%</span>
+                            </div>
+                        @endif
+                    </div>
                 @elseif($currentQuestion['type'] === 'listening')
                     <div class="space-y-4">
                         <div class="flex flex-wrap items-center gap-2.5">

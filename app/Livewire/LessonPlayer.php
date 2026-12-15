@@ -48,6 +48,10 @@ class LessonPlayer extends Component
 
     public string $selectedAnswer = '';
 
+    public string $translationMode = 'word_bank';
+
+    public ?int $speakingSimilarity = null;
+
     /** @var array<int, int> */
     public array $selectedWordIndices = [];
 
@@ -160,6 +164,51 @@ class LessonPlayer extends Component
         }
 
         $this->selectedAnswer = $option;
+    }
+
+    public function toggleTranslationMode(): void
+    {
+        if ($this->checked) {
+            return;
+        }
+
+        $this->translationMode = $this->translationMode === 'word_bank' ? 'typing' : 'word_bank';
+        $this->selectedAnswer = '';
+        $this->speakingSimilarity = null;
+        $this->selectedWordIndices = [];
+    }
+
+    public function recordSpokenTranscript(
+        string $transcript,
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): void {
+        if ($this->checked) {
+            return;
+        }
+
+        $this->selectedAnswer = trim($transcript);
+        if ($this->selectedAnswer !== '') {
+            $this->checkAnswer($gamificationService, $spacedRepetitionService);
+        }
+    }
+
+    public function completeSelfSpeakingCheck(
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): void {
+        $questionData = $this->questions[$this->currentIndex] ?? null;
+        if (! $questionData || $this->checked) {
+            return;
+        }
+
+        $question = Question::query()->find($questionData['id']);
+        if (! $question) {
+            return;
+        }
+
+        $this->selectedAnswer = (string) $question->correct_answer;
+        $this->checkAnswer($gamificationService, $spacedRepetitionService);
     }
 
     public function addWordFromBank(int $optionIndex): void
@@ -311,6 +360,9 @@ class LessonPlayer extends Component
 
         $this->isCorrect = $question->checkAnswer($submitted);
         $this->checked = true;
+        $this->speakingSimilarity = $question->type === QuestionType::Speaking
+            ? $question->speechSimilarity($submitted)
+            : null;
         $this->feedbackCorrectAnswer = $this->formatCorrectAnswer($question->correct_answer);
         $this->feedbackArabicExplanation = $question->term?->explanation ?: $question->term?->arabic_translation;
         $this->feedbackHint = $question->hint;
@@ -382,7 +434,9 @@ class LessonPlayer extends Component
             return false;
         }
 
-        if ($question['type'] === QuestionType::Translation->value && ! empty($question['options'])) {
+        if (in_array($question['type'], [QuestionType::Translation->value, QuestionType::Dictation->value], true)
+            && ! empty($question['options'])
+            && $this->translationMode === 'word_bank') {
             return count($this->selectedWordIndices) > 0;
         }
 
@@ -505,6 +559,19 @@ class LessonPlayer extends Component
                 }
             }
 
+            if ($q->type === QuestionType::Dictation) {
+                $sentenceSpeechText = trim((string) $q->correct_answer);
+                $revealedTokens = $dictionary->tokenizeForDisplay($sentenceSpeechText);
+            } elseif ($q->type === QuestionType::Speaking) {
+                $sentenceSpeechText = trim((string) $q->correct_answer);
+                $revealedTokens = $dictionary->tokenizeForDisplay($sentenceSpeechText);
+            } else {
+                $revealedTokens = [];
+            }
+
+            $answerIsLatin = ! preg_match('/\p{Arabic}/u', (string) $q->correct_answer)
+                && (bool) preg_match('/[A-Za-z]/', (string) $q->correct_answer);
+
             return [
                 'id' => $q->id,
                 'term_id' => $q->term_id,
@@ -513,9 +580,12 @@ class LessonPlayer extends Component
                 'prompt_is_english' => $isEnglishPrompt,
                 'prompt_parts' => $promptParts,
                 'sentence_speech_text' => $sentenceSpeechText,
+                'revealed_tokens' => $revealedTokens,
+                'answer_is_latin' => $answerIsLatin,
                 'options' => $q->options ?? [],
                 'hint' => $q->hint,
                 'audio_url' => $q->audio_url ?: $q->term?->audio_url,
+                'image_url' => $q->image_url,
                 'english_term' => $q->term?->english_term,
                 'match_pairs' => $matchPairs,
                 'match_left' => $matchLeft,
@@ -527,6 +597,8 @@ class LessonPlayer extends Component
     private function resetQuestionInput(): void
     {
         $this->selectedAnswer = '';
+        $this->translationMode = 'word_bank';
+        $this->speakingSimilarity = null;
         $this->selectedWordIndices = [];
         $this->selectedLeftKey = null;
         $this->selectedRightKey = null;
@@ -590,6 +662,17 @@ class LessonPlayer extends Component
             $revealed = implode(' ', array_slice($words, 0, min(2, count($words))));
 
             return "أول كلمتين من الترجمة الصحيحة: «{$revealed}»";
+        }
+
+        if ($question->type === QuestionType::Dictation) {
+            $words = preg_split('/\s+/u', trim((string) $question->correct_answer)) ?: [];
+            $firstWord = $words[0] ?? '';
+
+            return "تبدأ الجملة المسموعة بكلمة ({$firstWord}...) وتضم ".count($words).' كلمات.';
+        }
+
+        if ($question->type === QuestionType::Speaking) {
+            return $question->hint ?: 'استمع للنطق الصحيح أولاً ثم انطق العبارة بوضوح وبسرعة متوسطة.';
         }
 
         if ($question->type === QuestionType::WordMatching) {
@@ -696,7 +779,9 @@ class LessonPlayer extends Component
      */
     private function resolveSubmittedAnswer(array $questionData): string|array
     {
-        if ($questionData['type'] === QuestionType::Translation->value && ! empty($questionData['options'])) {
+        if (in_array($questionData['type'], [QuestionType::Translation->value, QuestionType::Dictation->value], true)
+            && ! empty($questionData['options'])
+            && $this->translationMode === 'word_bank') {
             $words = array_map(
                 fn (int $idx): string => (string) ($questionData['options'][$idx] ?? ''),
                 $this->selectedWordIndices,

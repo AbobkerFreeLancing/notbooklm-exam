@@ -128,12 +128,15 @@ class LectureImportTest extends TestCase
                 foreach (json_decode($question->correct_answer, true) as $en => $ar) {
                     $review->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
                 }
-            } elseif ($question->type->value === 'translation') {
+            } elseif (in_array($question->type->value, ['translation', 'dictation'], true)) {
                 foreach (explode(' ', $question->correct_answer) as $word) {
                     $idx = array_search($word, $question->options, true);
                     $review->call('addWordFromBank', $idx);
                 }
                 $review->call('checkAnswer');
+            } elseif ($question->type->value === 'speaking') {
+                $review->call('recordSpokenTranscript', $question->correct_answer)
+                    ->call('checkAnswer');
             } else {
                 $review->call('selectOption', $question->correct_answer)
                     ->call('checkAnswer');

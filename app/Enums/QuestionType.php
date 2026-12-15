@@ -9,4 +9,6 @@ enum QuestionType: string
     case FillBlank = 'fill_blank';
     case Listening = 'listening';
     case WordMatching = 'word_matching';
+    case Dictation = 'dictation';
+    case Speaking = 'speaking';
 }

@@ -178,6 +178,8 @@
                                         <option value="multiple_choice">multiple_choice</option>
                                         <option value="translation">translation</option>
                                         <option value="fill_blank">fill_blank</option>
+                                        <option value="dictation">dictation</option>
+                                        <option value="speaking">speaking</option>
                                         <option value="word_matching">word_matching</option>
                                     </select>
                                 </div>

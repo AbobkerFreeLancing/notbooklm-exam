@@ -39,6 +39,7 @@ class UpsertQuestionRequest extends FormRequest
             'audio_url' => $resolvedType === QuestionType::Listening
                 ? [$presence, 'url']
                 : ['nullable', 'url'],
+            'image_url' => ['nullable', 'string', 'max:500'],
             'order_index' => [$presence, 'integer', 'min:0'],
         ];
     }

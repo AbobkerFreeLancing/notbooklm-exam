@@ -1,10 +1,15 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Livewire\AcademicStories;
+use App\Livewire\AiRoleplay;
+use App\Livewire\ExamRadio;
 use App\Livewire\Glossary;
 use App\Livewire\LearningPath;
 use App\Livewire\LectureImport;
 use App\Livewire\LessonPlayer;
+use App\Livewire\MatchMadness;
+use App\Livewire\MiniAdventures;
 use App\Livewire\Profile;
 use App\Livewire\SmartReview;
 use Illuminate\Support\Facades\Auth;
@@ -31,5 +36,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/lesson/{lesson}', LessonPlayer::class)->name('lesson.play');
     Route::get('/review', SmartReview::class)->name('review');
     Route::get('/profile', Profile::class)->name('profile');
+    Route::get('/stories', AcademicStories::class)->name('stories');
+    Route::get('/match-madness', MatchMadness::class)->name('match-madness');
+    Route::get('/roleplay', AiRoleplay::class)->name('roleplay');
+    Route::get('/adventures', MiniAdventures::class)->name('adventures');
+    Route::get('/radio', ExamRadio::class)->name('radio');
     Route::get('/admin/lectures/import', LectureImport::class)->name('admin.lectures.import');
 });

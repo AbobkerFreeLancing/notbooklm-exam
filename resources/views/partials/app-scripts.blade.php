@@ -108,6 +108,45 @@
         window.speechSynthesis.speak(utterance);
     };
 
+    window.startSpeechRecognition = function (callbacks = {}) {
+        const {
+            onResult = null,
+            onEnd = null,
+            onUnsupported = null,
+            onError = null,
+        } = callbacks;
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+            if (typeof onUnsupported === 'function') onUnsupported();
+            return null;
+        }
+
+        try {
+            const recognition = new SpeechRec();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onresult = function (event) {
+                const transcript = event.results?.[0]?.[0]?.transcript || '';
+                if (typeof onResult === 'function') onResult(transcript);
+            };
+            recognition.onerror = function (event) {
+                if (typeof onError === 'function') onError(event.error || 'recognition_error');
+            };
+            recognition.onend = function () {
+                if (typeof onEnd === 'function') onEnd();
+            };
+
+            recognition.start();
+            return recognition;
+        } catch (e) {
+            if (typeof onUnsupported === 'function') onUnsupported();
+            return null;
+        }
+    };
+
     window.playFeedbackTone = function (isCorrect) {
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;

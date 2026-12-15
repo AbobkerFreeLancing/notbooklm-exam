@@ -83,6 +83,52 @@
                     </svg>
                     <span>ملفي وإحصائياتي</span>
                 </a>
+
+                <div class="pt-3 mt-3 border-t border-slate-200/80">
+                    <p class="px-3.5 pb-1.5 text-[11px] font-bold tracking-wide text-slate-400">التحديات والأنشطة</p>
+                    <div class="space-y-1">
+                        <a href="{{ route('stories') }}"
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition {{ request()->routeIs('stories') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                            </svg>
+                            <span>قصص أكاديمية</span>
+                        </a>
+                        <a href="{{ route('match-madness') }}"
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition {{ request()->routeIs('match-madness') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                            </svg>
+                            <span>المطابقة السريعة</span>
+                        </a>
+                        <a href="{{ route('roleplay') }}"
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition {{ request()->routeIs('roleplay') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>المحادثة الذكية</span>
+                        </a>
+                        <a href="{{ route('adventures') }}"
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition {{ request()->routeIs('adventures') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                            </svg>
+                            <span>الألعاب المصغرة</span>
+                        </a>
+                        <a href="{{ route('radio') }}"
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-bold transition {{ request()->routeIs('radio') ? 'bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200/80' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+                                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+                                <circle cx="12" cy="12" r="2"/>
+                                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+                                <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+                            </svg>
+                            <span>الراديو والبودكاست</span>
+                        </a>
+                    </div>
+                </div>
             </nav>
 
             @auth

@@ -28,6 +28,7 @@ class QuestionResource extends JsonResource
             'correct_answer' => $this->correct_answer,
             'hint' => $this->hint,
             'audio_url' => $this->audio_url,
+            'image_url' => $this->image_url,
             'order_index' => $this->order_index,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

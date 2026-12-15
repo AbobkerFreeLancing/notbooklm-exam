@@ -32,7 +32,7 @@ class LivewirePlatformTest extends TestCase
         $this->assertSame(3, Module::query()->count());
         $this->assertSame(6, Lesson::query()->count());
         $this->assertSame(15, Term::query()->count());
-        $this->assertSame(33, Question::query()->count());
+        $this->assertSame(36, Question::query()->count());
 
         $testUser = User::query()->where('email', 'test@example.com')->first();
         $this->assertNotNull($testUser);
@@ -136,13 +136,16 @@ class LivewirePlatformTest extends TestCase
                 foreach (json_decode($question->correct_answer, true) as $en => $ar) {
                     $component->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
                 }
-            } elseif ($question->type->value === 'translation') {
+            } elseif (in_array($question->type->value, ['translation', 'dictation'], true)) {
                 $words = explode(' ', $question->correct_answer);
                 foreach ($words as $word) {
                     $idx = array_search($word, $question->options, true);
                     $component->call('addWordFromBank', $idx);
                 }
                 $component->call('checkAnswer');
+            } elseif ($question->type->value === 'speaking') {
+                $component->call('recordSpokenTranscript', $question->correct_answer)
+                    ->call('checkAnswer');
             } else {
                 $component->call('selectOption', $question->correct_answer)
                     ->call('checkAnswer');
@@ -179,12 +182,15 @@ class LivewirePlatformTest extends TestCase
                 foreach (json_decode($question->correct_answer, true) as $en => $ar) {
                     $component->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
                 }
-            } elseif ($question->type->value === 'translation') {
+            } elseif (in_array($question->type->value, ['translation', 'dictation'], true)) {
                 foreach (explode(' ', $question->correct_answer) as $word) {
                     $idx = array_search($word, $question->options, true);
                     $component->call('addWordFromBank', $idx);
                 }
                 $component->call('checkAnswer');
+            } elseif ($question->type->value === 'speaking') {
+                $component->call('recordSpokenTranscript', $question->correct_answer)
+                    ->call('checkAnswer');
             } else {
                 $component->call('selectOption', $question->correct_answer)
                     ->call('checkAnswer');
