@@ -7,11 +7,17 @@
     <header class="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-6 pb-4 flex items-center gap-4">
         <a
             href="{{ route('learn') }}"
-            title="إغلاق الدرس"
+            title="إغلاق والعودة للمسار"
             class="w-10 h-10 rounded-2xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xl font-black transition"
         >
             ✕
         </a>
+
+        @if($isReviewMode)
+            <span class="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-black shrink-0">
+                🧠 مراجعة ذكية
+            </span>
+        @endif
 
         <div class="flex-1 h-4 bg-slate-200 rounded-full overflow-hidden">
             <div
@@ -26,13 +32,33 @@
         </div>
     </header>
 
-    {{-- Main Lesson Content --}}
-    <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col justify-center">
-        @if($failedOutOfHearts)
+    {{-- Main Question / Summary Content --}}
+    <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-36 flex flex-col justify-center">
+        @if($isReviewMode && count($questions) === 0 && ! $completed)
+            <div class="text-center space-y-5 py-10">
+                <div class="text-6xl">🎉</div>
+                <h1 class="text-3xl font-black text-slate-800">لا توجد أسئلة مستحقة للمراجعة حالياً!</h1>
+                <p class="text-slate-500 font-semibold">لقد راجعت جميع المصطلحات المستحقة. أكمل دروساً جديدة لتوسيع بنك المراجعة.</p>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                    <a
+                        href="{{ route('learn') }}"
+                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black transition"
+                    >
+                        العودة للمسار التعليمي
+                    </a>
+                    <a
+                        href="{{ route('glossary') }}"
+                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 active:border-b-0 active:translate-y-1 text-slate-700 font-black transition"
+                    >
+                        تصفح القاموس
+                    </a>
+                </div>
+            </div>
+        @elseif($failedOutOfHearts)
             <div class="text-center space-y-6 py-8">
                 <div class="text-6xl">💔</div>
                 <h1 class="text-3xl font-black text-slate-800">نفدت القلوب!</h1>
-                <p class="text-slate-500 font-semibold">لا بأس، الممارسة تصنع الإتقان. يمكنك إعادة المحاولة الآن.</p>
+                <p class="text-slate-500 font-semibold">يُعاد شحن القلوب تلقائياً بواقع قلب كل ساعتين، أو يمكنك إعادة المحاولة الآن.</p>
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                     <button
                         type="button"
@@ -43,7 +69,7 @@
                     </button>
                     <a
                         href="{{ route('learn') }}"
-                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 text-slate-700 font-black transition text-center"
+                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 active:border-b-0 active:translate-y-1 text-slate-700 font-black transition text-center"
                     >
                         العودة للمسار
                     </a>
@@ -54,10 +80,18 @@
                 <div class="text-6xl">{{ ($completionSummary['passed'] ?? false) ? '🎉' : '📘' }}</div>
                 <div class="space-y-2">
                     <h1 class="text-3xl font-black text-slate-800">
-                        {{ ($completionSummary['passed'] ?? false) ? 'أحسنت! تم إتمام الدرس' : 'انتهى الدرس' }}
+                        @if($isReviewMode)
+                            أحسنت! اكتملت جلسة المراجعة الذكية
+                        @else
+                            {{ ($completionSummary['passed'] ?? false) ? 'أحسنت! تم إتمام الدرس' : 'انتهى الدرس' }}
+                        @endif
                     </h1>
                     <p class="text-slate-500 font-semibold">
-                        {{ ($completionSummary['passed'] ?? false) ? 'تم تسجيل تقدمك وفتح الدرس التالي في المسار.' : 'تحتاج إلى نسبة 70% فأكثر لفتح الدرس التالي.' }}
+                        @if($isReviewMode)
+                            تم تحديث مواعيد التكرار المتباعد (SM-2) لكل مصطلح في هذه الجلسة.
+                        @else
+                            {{ ($completionSummary['passed'] ?? false) ? 'تم تسجيل تقدمك وفتح الدرس التالي في المسار.' : 'تحتاج إلى نسبة 70% فأكثر لفتح الدرس التالي.' }}
+                        @endif
                     </p>
                 </div>
 
@@ -87,7 +121,7 @@
                         <button
                             type="button"
                             wire:click="retry"
-                            class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 text-white font-black transition cursor-pointer"
+                            class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 active:border-b-0 active:translate-y-1 text-white font-black transition cursor-pointer"
                         >
                             أعد الدرس الآن
                         </button>
@@ -111,7 +145,7 @@
                             <button
                                 type="button"
                                 onclick="speakEnglish(@js($currentQuestion['english_term']))"
-                                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-sky-200 text-xs font-bold cursor-pointer transition"
+                                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-b-2 border-sky-200 active:border-b-0 active:translate-y-0.5 text-xs font-bold cursor-pointer transition"
                             >
                                 <span>🔊</span>
                                 <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
@@ -119,21 +153,19 @@
                         @endif
                     </div>
 
-                    <div class="flex items-start justify-between gap-3">
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">
-                            @if($currentQuestion['type'] === 'fill_blank')
-                                <span class="font-tech block text-left" dir="ltr">
-                                    {!! str_replace(
-                                        '___',
-                                        '<span class="inline-block min-w-28 px-3 py-0.5 mx-1 rounded-xl border-b-4 border-sky-400 bg-sky-50 text-sky-700 text-center">'.e($selectedAnswer !== '' ? $selectedAnswer : '______').'</span>',
-                                        e($currentQuestion['prompt'])
-                                    ) !!}
-                                </span>
-                            @else
-                                {{ $currentQuestion['prompt'] }}
-                            @endif
-                        </h1>
-                    </div>
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">
+                        @if($currentQuestion['type'] === 'fill_blank')
+                            <span class="font-tech block text-left" dir="ltr">
+                                {!! str_replace(
+                                    '___',
+                                    '<span class="inline-block min-w-28 px-3 py-0.5 mx-1 rounded-xl border-b-4 border-sky-400 bg-sky-50 text-sky-700 text-center">'.e($selectedAnswer !== '' ? $selectedAnswer : '______').'</span>',
+                                    e($currentQuestion['prompt'])
+                                ) !!}
+                            </span>
+                        @else
+                            {{ $currentQuestion['prompt'] }}
+                        @endif
+                    </h1>
                 </div>
 
                 {{-- Question Interaction Area --}}
@@ -148,7 +180,7 @@
                                     type="button"
                                     wire:click="selectOption(@js($option))"
                                     @disabled($checked)
-                                    class="text-right p-4 rounded-2xl border-2 border-b-4 font-bold text-base transition cursor-pointer flex items-center justify-between gap-3 {{ $isSelected ? 'bg-sky-50 border-sky-500 text-sky-700' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700' }}"
+                                    class="text-right p-4 rounded-2xl border-2 border-b-4 active:border-b-0 active:translate-y-1 font-bold text-base transition cursor-pointer flex items-center justify-between gap-3 {{ $isSelected ? 'bg-sky-50 border-sky-500 text-sky-700' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700' }}"
                                 >
                                     <span>{{ $option }}</span>
                                     <span class="w-7 h-7 rounded-lg border text-xs font-black font-tech flex items-center justify-center shrink-0 {{ $isSelected ? 'border-sky-400 bg-sky-100 text-sky-700' : 'border-slate-200 text-slate-400' }}">
@@ -157,14 +189,19 @@
                                 </button>
                             @endforeach
                         </div>
-                    @else
-                        <input
-                            type="text"
-                            wire:model.live="selectedAnswer"
-                            @disabled($checked)
-                            placeholder="اكتب الإجابة هنا..."
-                            class="w-full rounded-2xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none px-4 py-3.5 text-base font-bold"
-                        >
+                    @endif
+
+                    @if($currentQuestion['type'] === 'fill_blank')
+                        <div>
+                            <input
+                                type="text"
+                                wire:model.live="selectedAnswer"
+                                @disabled($checked)
+                                dir="ltr"
+                                placeholder="أو اكتب المصطلح الإنجليزي هنا..."
+                                class="w-full rounded-2xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none px-4 py-3 text-sm font-bold font-tech"
+                            >
+                        </div>
                     @endif
                 @elseif($currentQuestion['type'] === 'translation')
                     @if(! empty($currentQuestion['options']))
@@ -175,7 +212,7 @@
                                     type="button"
                                     wire:click="removeWordFromAnswer({{ $pos }})"
                                     @disabled($checked)
-                                    class="px-4 py-2 rounded-2xl bg-white border-2 border-b-4 border-sky-300 text-slate-800 font-bold text-sm hover:bg-rose-50 transition cursor-pointer"
+                                    class="px-4 py-2 rounded-2xl bg-white border-2 border-b-4 active:border-b-0 active:translate-y-1 border-sky-300 text-slate-800 font-bold text-sm hover:bg-rose-50 transition cursor-pointer"
                                 >
                                     {{ $currentQuestion['options'][$optionIdx] ?? '' }}
                                 </button>
@@ -194,7 +231,7 @@
                                     type="button"
                                     wire:click="addWordFromBank({{ $optIdx }})"
                                     @disabled($checked || $isUsed)
-                                    class="px-4 py-2.5 rounded-2xl border-2 border-b-4 font-bold text-sm transition {{ $isUsed ? 'bg-slate-100 border-slate-200 text-transparent select-none cursor-default' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer active:border-b-2 active:translate-y-0.5' }}"
+                                    class="px-4 py-2.5 rounded-2xl border-2 border-b-4 font-bold text-sm transition {{ $isUsed ? 'bg-slate-100 border-slate-200 text-transparent select-none cursor-default' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer active:border-b-0 active:translate-y-1' }}"
                                 >
                                     {{ $word }}
                                 </button>
@@ -214,7 +251,7 @@
                         <button
                             type="button"
                             onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']))"
-                            class="px-6 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 text-white font-black inline-flex items-center gap-3 cursor-pointer"
+                            class="px-6 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 active:border-b-0 active:translate-y-1 text-white font-black inline-flex items-center gap-3 cursor-pointer transition"
                         >
                             <span>🔊</span>
                             <span>تشغيل الصوت</span>
@@ -232,10 +269,10 @@
         @endif
     </main>
 
-    {{-- Bottom Action & Feedback Drawer --}}
+    {{-- Fixed Bottom Feedback Drawer --}}
     @if(! $completed && ! $failedOutOfHearts && $currentQuestion)
-        <footer class="border-t-2 transition-colors {{ ! $checked ? 'border-slate-200 bg-white' : ($isCorrect ? 'border-emerald-200 bg-emerald-100' : 'border-rose-200 bg-rose-100') }}">
-            <div class="max-w-3xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <footer class="fixed bottom-0 inset-x-0 z-30 border-t-2 transition-colors {{ ! $checked ? 'border-slate-200 bg-white' : ($isCorrect ? 'border-emerald-200 bg-emerald-100' : 'border-rose-200 bg-rose-100') }}">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 @if(! $checked)
                     <div class="hidden sm:block text-xs font-bold text-slate-400">
                         السؤال {{ $currentIndex + 1 }} من {{ count($questions) }}
@@ -246,7 +283,7 @@
                         @disabled(! $this->canCheck())
                         class="w-full sm:w-auto px-10 py-3.5 rounded-2xl font-black text-base transition {{ $this->canCheck() ? 'bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white cursor-pointer' : 'bg-slate-200 border-b-4 border-slate-300 text-slate-400 cursor-not-allowed' }}"
                     >
-                        تحقق
+                        تحقق من الإجابة
                     </button>
                 @elseif($isCorrect)
                     <div class="flex items-center gap-3">
@@ -255,6 +292,9 @@
                         </div>
                         <div>
                             <p class="text-lg font-black text-emerald-800">إجابة صحيحة! أحسنت</p>
+                            @if($feedbackArabicExplanation)
+                                <p class="text-xs font-bold text-emerald-700">{{ $feedbackArabicExplanation }}</p>
+                            @endif
                         </div>
                     </div>
                     <button
@@ -273,6 +313,9 @@
                             <p class="text-lg font-black text-rose-800">إجابة غير صحيحة</p>
                             <p class="text-sm font-bold text-rose-700">
                                 الإجابة الصحيحة: <span class="underline">{{ $feedbackCorrectAnswer }}</span>
+                                @if($feedbackArabicExplanation)
+                                    <span class="text-rose-600">({{ $feedbackArabicExplanation }})</span>
+                                @endif
                             </p>
                             @if($feedbackHint)
                                 <p class="text-xs font-semibold text-rose-600">💡 {{ $feedbackHint }}</p>

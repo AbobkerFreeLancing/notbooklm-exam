@@ -14,12 +14,6 @@
     @livewireStyles
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
-    @php
-        $dueReviewCount = auth()->check()
-            ? \App\Models\SpacedRepetition::query()->where('user_id', auth()->id())->dueForReview()->count()
-            : 0;
-    @endphp
-
     <div class="min-h-screen flex flex-col lg:flex-row">
         {{-- Desktop Sidebar --}}
         <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:right-0 bg-white border-l border-slate-200 px-4 py-6 z-30">
@@ -107,9 +101,9 @@
                 <a href="{{ route('review') }}" class="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('review') ? 'text-amber-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
                     <span class="text-xl">🧠</span>
                     <span class="text-xs">المراجعة</span>
-                    @if($dueReviewCount > 0)
-                        <span class="absolute -top-1 left-1 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-rose-500 text-white">{{ $dueReviewCount }}</span>
-                    @endif
+                    <span class="absolute -top-1 left-0">
+                        <livewire:review-badge />
+                    </span>
                 </a>
                 <a href="{{ route('glossary') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('glossary') ? 'text-violet-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
                     <span class="text-xl">📖</span>

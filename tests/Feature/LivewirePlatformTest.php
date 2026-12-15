@@ -11,7 +11,6 @@ use App\Livewire\TopStatsBar;
 use App\Models\Lesson;
 use App\Models\Module;
 use App\Models\Question;
-use App\Models\SpacedRepetition;
 use App\Models\Term;
 use App\Models\User;
 use App\Models\UserLessonProgress;
@@ -105,12 +104,14 @@ class LivewirePlatformTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(TopStatsBar::class)
-            ->assertSee('0')
-            ->assertSee('0 XP');
+            ->assertSee('0 XP')
+            ->assertSee('Lv.1')
+            ->assertSee('5');
 
         Livewire::test(LearningPath::class)
             ->assertSee('بنية قواعد البيانات')
             ->assertSee('مستخدمو قواعد البيانات ومدير النظام')
+            ->assertSee('ابدأ المراجعة')
             ->assertSee('ابدأ');
 
         Livewire::test(Glossary::class)
@@ -155,22 +156,57 @@ class LivewirePlatformTest extends TestCase
         $this->assertSame($lesson->xp_reward, $user->fresh()->total_xp);
     }
 
-    public function test_smart_review_rates_due_terms_and_updates_schedule(): void
+    public function test_smart_review_reuses_lesson_player_for_due_questions(): void
     {
         $this->seed(DatabaseCourseSeeder::class);
         $user = User::query()->where('email', 'test@example.com')->firstOrFail();
-        $dueCard = SpacedRepetition::query()->where('user_id', $user->id)->dueForReview()->firstOrFail();
+        $dueQuestions = app(SpacedRepetitionService::class)->getDueQuestions($user, 10);
+        $this->assertGreaterThan(0, $dueQuestions->count());
 
         $this->actingAs($user);
 
-        Livewire::test(SmartReview::class)
-            ->assertSee($dueCard->term->english_term)
-            ->call('reveal')
-            ->assertSee($dueCard->term->arabic_translation)
-            ->call('rate', $dueCard->term_id, 'good')
-            ->assertSet('reviewedCount', 1)
+        $component = Livewire::test(SmartReview::class)
+            ->assertSet('isReviewMode', true)
+            ->assertSee('مراجعة ذكية');
+
+        foreach ($dueQuestions as $question) {
+            if ($question->type->value === 'translation') {
+                foreach (explode(' ', $question->correct_answer) as $word) {
+                    $idx = array_search($word, $question->options, true);
+                    $component->call('addWordFromBank', $idx);
+                }
+            } else {
+                $component->call('selectOption', $question->correct_answer);
+            }
+
+            $component->call('checkAnswer')
+                ->assertSet('isCorrect', true)
+                ->call('nextQuestion');
+        }
+
+        $component
+            ->assertSet('completed', true)
+            ->assertSet('completionSummary.score_percentage', 100)
             ->assertDispatched('stats-updated');
 
-        $this->assertSame(1, $dueCard->fresh()->repetitions);
+        $this->assertGreaterThan(0, $user->fresh()->total_xp);
+    }
+
+    public function test_lesson_player_deducts_heart_and_shows_explanation_on_wrong_answer(): void
+    {
+        $this->seed(DatabaseCourseSeeder::class);
+        $user = User::query()->where('email', 'test@example.com')->firstOrFail();
+        $lesson = Module::query()->orderBy('order_index')->first()->lessons()->orderBy('order_index')->first();
+
+        $this->actingAs($user);
+
+        Livewire::test(LessonPlayer::class, ['lesson' => $lesson])
+            ->call('selectOption', 'إجابة خاطئة تماماً')
+            ->call('checkAnswer')
+            ->assertSet('isCorrect', false)
+            ->assertSet('hearts', 4)
+            ->assertDispatched('stats-updated');
+
+        $this->assertSame(4, $user->fresh()->hearts);
     }
 }
