@@ -295,7 +295,7 @@ class LessonPlayer extends Component
             'prompt' => $q->prompt,
             'options' => $q->options ?? [],
             'hint' => $q->hint,
-            'audio_url' => $q->audio_url,
+            'audio_url' => $q->audio_url ?: $q->term?->audio_url,
             'english_term' => $q->term?->english_term,
         ])->values()->all();
     }

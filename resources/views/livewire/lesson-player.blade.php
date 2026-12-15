@@ -169,15 +169,36 @@
                             @endswitch
                         </span>
 
-                        @if($currentQuestion['english_term'])
-                            <button
-                                type="button"
-                                onclick="speakEnglish(@js($currentQuestion['english_term']))"
-                                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-b-2 border-sky-200 active:border-b-0 active:translate-y-0.5 text-xs font-bold cursor-pointer transition"
-                            >
-                                <span>🔊</span>
-                                <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
-                            </button>
+                        @php
+                            $speechText = $currentQuestion['english_term'] ?: ($currentQuestion['type'] === 'fill_blank' ? str_replace('___', '', $currentQuestion['prompt']) : null);
+                            $speechAudioUrl = $currentQuestion['audio_url'] ?? null;
+                        @endphp
+
+                        @if($speechText || $speechAudioUrl)
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onclick="speakEnglish(@js($speechText), 0.95, @js($speechAudioUrl))"
+                                    title="نطق عادي"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-b-2 border-sky-200 active:border-b-0 active:translate-y-0.5 text-xs font-bold cursor-pointer transition"
+                                >
+                                    <span>🔊</span>
+                                    @if($currentQuestion['english_term'])
+                                        <span class="font-tech" dir="ltr">{{ $currentQuestion['english_term'] }}</span>
+                                    @else
+                                        <span>استمع</span>
+                                    @endif
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="speakEnglish(@js($speechText), 0.6, @js($speechAudioUrl))"
+                                    title="نطق بطيء"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border border-b-2 border-slate-200 active:border-b-0 active:translate-y-0.5 text-xs font-bold cursor-pointer transition"
+                                >
+                                    <span>🐢</span>
+                                    <span>بطيء</span>
+                                </button>
+                            </div>
                         @endif
                     </div>
 
@@ -276,14 +297,24 @@
                     @endif
                 @elseif($currentQuestion['type'] === 'listening')
                     <div class="space-y-4">
-                        <button
-                            type="button"
-                            onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']))"
-                            class="px-6 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 active:border-b-0 active:translate-y-1 text-white font-black inline-flex items-center gap-3 cursor-pointer transition"
-                        >
-                            <span>🔊</span>
-                            <span>تشغيل الصوت</span>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button
+                                type="button"
+                                onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']), 0.95, @js($currentQuestion['audio_url'] ?? null))"
+                                class="px-6 py-4 rounded-2xl bg-sky-500 hover:bg-sky-400 border-b-4 border-sky-700 active:border-b-0 active:translate-y-1 text-white font-black inline-flex items-center gap-3 cursor-pointer transition"
+                            >
+                                <span>🔊</span>
+                                <span>تشغيل الصوت</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']), 0.6, @js($currentQuestion['audio_url'] ?? null))"
+                                class="px-5 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 active:border-b-0 active:translate-y-1 text-slate-700 font-black inline-flex items-center gap-2 cursor-pointer transition"
+                            >
+                                <span>🐢</span>
+                                <span>بطيء</span>
+                            </button>
+                        </div>
                         <input
                             type="text"
                             wire:model.live="selectedAnswer"

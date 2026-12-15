@@ -6,12 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'DataLingo — تعلّم مصطلحات قواعد البيانات' }}</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @livewireStyles
+    @include('partials.head-assets')
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
     <div class="min-h-screen flex flex-col lg:flex-row">
@@ -53,6 +48,12 @@
                    class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('admin.lectures.import') ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-200' : 'text-slate-600 hover:bg-slate-100' }}">
                     <span class="text-xl">📥</span>
                     <span>استيراد المحاضرات</span>
+                </a>
+
+                <a href="{{ route('profile') }}"
+                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('profile') ? 'bg-sky-50 text-sky-700 border-2 border-sky-200' : 'text-slate-600 hover:bg-slate-100' }}">
+                    <span class="text-xl">👤</span>
+                    <span>ملفي وإحصائياتي</span>
                 </a>
             </nav>
 
@@ -115,20 +116,14 @@
                     <span class="text-xl">📖</span>
                     <span class="text-xs">القاموس</span>
                 </a>
+                <a href="{{ route('profile') }}" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl {{ request()->routeIs('profile') ? 'text-sky-600 font-extrabold' : 'text-slate-500 font-semibold' }}">
+                    <span class="text-xl">👤</span>
+                    <span class="text-xs">ملفي</span>
+                </a>
             </nav>
         @endauth
     </div>
 
-    <script>
-        window.speakEnglish = function (text) {
-            if (!('speechSynthesis' in window) || !text) return;
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'en-US';
-            utterance.rate = 0.95;
-            window.speechSynthesis.speak(utterance);
-        };
-    </script>
-    @livewireScripts
+    @include('partials.app-scripts')
 </body>
 </html>

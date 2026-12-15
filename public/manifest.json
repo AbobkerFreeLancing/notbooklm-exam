@@ -1,0 +1,20 @@
+{
+    "name": "DataLingo — تعلم قواعد البيانات التفاعلي",
+    "short_name": "DataLingo",
+    "description": "تطبيق تفاعلي لتعلم مصطلحات ومفاهيم نظم إدارة قواعد البيانات بنظام التكرار المتباعد.",
+    "start_url": "/learn",
+    "scope": "/",
+    "display": "standalone",
+    "dir": "rtl",
+    "lang": "ar",
+    "background_color": "#f8fafc",
+    "theme_color": "#10b981",
+    "icons": [
+        {
+            "src": "/icons/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

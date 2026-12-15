@@ -56,14 +56,24 @@
                         @endif
                     </div>
 
-                    <button
-                        type="button"
-                        onclick="speakEnglish(@js($term->english_term))"
-                        title="استمع للنطق"
-                        class="shrink-0 w-10 h-10 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-600 border-b-2 border-sky-300 active:border-b-0 active:translate-y-0.5 flex items-center justify-center transition cursor-pointer"
-                    >
-                        🔊
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button
+                            type="button"
+                            onclick="speakEnglish(@js($term->english_term), 0.95, @js($term->audio_url))"
+                            title="استمع للنطق العادي"
+                            class="w-10 h-10 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-600 border-b-2 border-sky-300 active:border-b-0 active:translate-y-0.5 flex items-center justify-center transition cursor-pointer"
+                        >
+                            🔊
+                        </button>
+                        <button
+                            type="button"
+                            onclick="speakEnglish(@js($term->english_term), 0.6, @js($term->audio_url))"
+                            title="استمع ببطء"
+                            class="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 border-b-2 border-slate-300 active:border-b-0 active:translate-y-0.5 flex items-center justify-center text-sm transition cursor-pointer"
+                        >
+                            🐢
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-2">

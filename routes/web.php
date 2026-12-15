@@ -5,6 +5,7 @@ use App\Livewire\Glossary;
 use App\Livewire\LearningPath;
 use App\Livewire\LectureImport;
 use App\Livewire\LessonPlayer;
+use App\Livewire\Profile;
 use App\Livewire\SmartReview;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -29,5 +30,6 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/glossary', Glossary::class)->name('glossary');
     Route::get('/lesson/{lesson}', LessonPlayer::class)->name('lesson.play');
     Route::get('/review', SmartReview::class)->name('review');
+    Route::get('/profile', Profile::class)->name('profile');
     Route::get('/admin/lectures/import', LectureImport::class)->name('admin.lectures.import');
 });

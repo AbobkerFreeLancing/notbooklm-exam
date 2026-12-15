@@ -18,6 +18,8 @@ class GamificationService
 
     public const int XP_PER_LEVEL = 100;
 
+    public const int STREAK_FREEZE_COST = 50;
+
     public function __construct(
         private readonly ProgressService $progressService,
     ) {}
@@ -146,6 +148,31 @@ class GamificationService
 
                 $lockedUser->save();
             }
+
+            return $lockedUser;
+        });
+    }
+
+    /**
+     * Purchase 1 Streak Freeze token by spending XP points.
+     */
+    public function purchaseStreakFreeze(User $user, int $cost = self::STREAK_FREEZE_COST): User
+    {
+        if ($cost < 1) {
+            throw new InvalidArgumentException('Streak freeze cost must be positive.');
+        }
+
+        return DB::transaction(function () use ($user, $cost): User {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedUser->total_xp < $cost) {
+                throw new InvalidArgumentException("تحتاج إلى {$cost} XP على الأقل لشراء تجميد السلسلة.");
+            }
+
+            $lockedUser->total_xp -= $cost;
+            $lockedUser->level = max(1, 1 + intdiv($lockedUser->total_xp, self::XP_PER_LEVEL));
+            $lockedUser->streak_freezes += 1;
+            $lockedUser->save();
 
             return $lockedUser;
         });
