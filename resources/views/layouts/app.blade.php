@@ -8,8 +8,8 @@
 
     @include('partials.head-assets')
 </head>
-<body class="min-h-screen bg-[#F8F9FB] text-slate-900 antialiased">
-    <div class="min-h-screen flex flex-col lg:flex-row">
+<body class="min-h-screen bg-[#F8F9FB] text-slate-900 antialiased overflow-x-clip">
+    <div class="min-h-screen flex flex-col lg:flex-row overflow-x-clip">
         {{-- Desktop Sidebar (Google NotebookLM Academic Style) --}}
         <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:right-0 bg-white border-l border-slate-200/90 px-4 py-5 z-30">
             <a href="{{ route('learn') }}" class="flex items-center gap-3 px-2.5 py-2 mb-6 rounded-2xl hover:bg-slate-50 transition">
@@ -158,20 +158,20 @@
         </aside>
 
         {{-- Main Content Area --}}
-        <div class="flex-1 lg:pr-64 flex flex-col min-h-screen pb-20 lg:pb-10">
+        <div class="flex-1 lg:pr-64 flex flex-col min-h-screen min-w-0 pt-16 lg:pt-0 pb-24 lg:pb-8">
             {{-- Compact Academic Top Header --}}
-            <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200/90 px-3 sm:px-6 py-2.5">
-                <div class="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
-                    <a href="{{ route('learn') }}" class="lg:hidden flex items-center gap-2 shrink-0">
-                        <div class="w-8 h-8 rounded-xl bg-[#EEF2FF] border border-indigo-200 flex items-center justify-center text-[#5E4AE3]">
+            <header class="fixed top-0 inset-x-0 lg:sticky lg:inset-x-auto z-30 h-14 min-h-14 flex items-center bg-[#F8F9FB]/95 lg:bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-6">
+                <div class="max-w-6xl w-full mx-auto flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+                    <a href="{{ route('learn') }}" class="lg:hidden flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                        <div class="w-8 h-8 rounded-xl bg-[#EEF2FF] border border-indigo-200 flex items-center justify-center text-[#5E4AE3] shrink-0">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
                             </svg>
                         </div>
-                        <span class="font-extrabold text-slate-900 font-tech text-sm" dir="ltr">DataLingo</span>
+                        <span class="font-extrabold text-slate-900 font-tech text-xs sm:text-sm whitespace-nowrap" dir="ltr">DataLingo</span>
                     </a>
 
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-0">
                         @auth
                             <livewire:top-stats-bar />
                         @endauth
@@ -179,57 +179,64 @@
                 </div>
             </header>
 
-            <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+            <main class="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
                 {{ $slot }}
             </main>
         </div>
 
-        {{-- Mobile Bottom Navigation (5 Core Tabs) --}}
+        {{-- Mobile Bottom Navigation (Hidden inside Lesson/Review Sessions) --}}
         @auth
-            <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/90 px-1.5 py-1.5 flex items-center justify-around z-30 shadow-xs">
-                <a href="{{ route('learn') }}" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl {{ request()->routeIs('learn') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="6" cy="19" r="3"/>
-                        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>
-                        <circle cx="18" cy="5" r="3"/>
-                    </svg>
-                    <span class="text-[11px]">المسار</span>
-                </a>
-                <a href="{{ route('review') }}" class="relative flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl {{ request()->routeIs('review') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-                        <path d="M9 18h6"/>
-                        <path d="M10 22h4"/>
-                    </svg>
-                    <span class="text-[11px]">المراجعة</span>
-                    <span class="absolute -top-0.5 left-0">
-                        <livewire:review-badge />
-                    </span>
-                </a>
-                <a href="{{ route('glossary') }}" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl {{ request()->routeIs('glossary') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-                    </svg>
-                    <span class="text-[11px]">القاموس</span>
-                </a>
-                <a href="{{ route('admin.lectures.import') }}" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl {{ request()->routeIs('admin.lectures.import') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                        <polyline points="14 2 14 8 20 8"/>
-                        <line x1="12" y1="18" x2="12" y2="12"/>
-                        <line x1="9" y1="15" x2="15" y2="15"/>
-                    </svg>
-                    <span class="text-[11px]">الاستيراد</span>
-                </a>
-                <a href="{{ route('profile') }}" class="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl {{ request()->routeIs('profile') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                    <span class="text-[11px]">حسابي</span>
-                </a>
-            </nav>
+            @unless(request()->routeIs('lesson.*') || request()->routeIs('review'))
+                <nav
+                    class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-xs"
+                    style="padding-bottom: env(safe-area-inset-bottom, 0px);"
+                >
+                    <div class="grid grid-cols-5 items-center h-16 max-w-md mx-auto px-1">
+                        <a href="{{ route('learn') }}" class="min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl {{ request()->routeIs('learn') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="6" cy="19" r="3"/>
+                                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>
+                                <circle cx="18" cy="5" r="3"/>
+                            </svg>
+                            <span class="text-[11px] truncate max-w-full">المسار</span>
+                        </a>
+                        <a href="{{ route('review') }}" class="relative min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl {{ request()->routeIs('review') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                                <path d="M9 18h6"/>
+                                <path d="M10 22h4"/>
+                            </svg>
+                            <span class="text-[11px] truncate max-w-full">المراجعة</span>
+                            <span class="absolute top-0.5 left-1">
+                                <livewire:review-badge />
+                            </span>
+                        </a>
+                        <a href="{{ route('glossary') }}" class="min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl {{ request()->routeIs('glossary') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                            </svg>
+                            <span class="text-[11px] truncate max-w-full">القاموس</span>
+                        </a>
+                        <a href="{{ route('admin.lectures.import') }}" class="min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl {{ request()->routeIs('admin.lectures.import') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="12" y1="18" x2="12" y2="12"/>
+                                <line x1="9" y1="15" x2="15" y2="15"/>
+                            </svg>
+                            <span class="text-[11px] truncate max-w-full">الاستيراد</span>
+                        </a>
+                        <a href="{{ route('profile') }}" class="min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl {{ request()->routeIs('profile') ? 'text-[#5E4AE3] font-bold bg-[#EEF2FF]' : 'text-slate-500 font-medium' }}">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <span class="text-[11px] truncate max-w-full">حسابي</span>
+                        </a>
+                    </div>
+                </nav>
+            @endunless
         @endauth
     </div>
 

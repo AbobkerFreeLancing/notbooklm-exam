@@ -345,7 +345,7 @@
 
     {{-- Mobile Floating Quick Review Bar --}}
     @if($dueQuestionsCount > 0)
-        <div class="lg:hidden fixed bottom-16 left-4 z-20">
+        <div class="lg:hidden fixed bottom-20 left-4 z-20">
             <a href="{{ route('review') }}"
                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#5E4AE3] hover:bg-[#4F46E5] text-white text-xs font-extrabold shadow-md border border-indigo-400/40 transition">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">

@@ -1,13 +1,13 @@
 <div
-    class="min-h-screen flex flex-col justify-between bg-[#F8F9FB]"
+    class="min-h-screen flex flex-col justify-between bg-[#F8F9FB] overflow-x-clip"
     x-data
     @feedback-tone.window="window.playFeedbackTone($event.detail.isCorrect)"
     @speak-term.window="window.speakEnglish($event.detail.text, 0.95)"
     @match-mismatch.window="setTimeout(() => $wire.clearMatchError(), 700)"
 >
     {{-- Distraction-Free Academic Header --}}
-    <header class="bg-white border-b border-slate-200/90">
-        <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-4 flex items-center gap-4">
+    <header class="sticky top-0 z-20 h-14 min-h-14 flex items-center bg-white/95 backdrop-blur-md border-b border-slate-200/90">
+        <div class="max-w-3xl w-full mx-auto px-3 sm:px-6 flex items-center gap-2.5 sm:gap-4 min-w-0">
             <a
                 href="{{ route('learn') }}"
                 title="إغلاق والعودة للمسار"
@@ -73,7 +73,7 @@
     @endif
 
     {{-- Focused Study / Exam Card Area --}}
-    <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-40 flex flex-col justify-center">
+    <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-40 sm:pb-44 flex flex-col justify-center">
         @if($freshRoundNotice && ! $completed)
             <div class="mb-4 rounded-2xl bg-[#EEF2FF] border border-indigo-200 px-4 py-3 text-xs font-bold text-[#4F46E5] flex items-center justify-between gap-2">
                 <span>{{ $freshRoundNotice }}</span>
@@ -218,7 +218,7 @@
         @elseif($currentQuestion)
             {{-- Focused Study / Exam Card --}}
             <div
-                class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-6"
+                class="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-8 pb-28 sm:pb-32 shadow-sm space-y-6"
                 wire:key="question-card-{{ $currentQuestion['id'] }}-{{ $currentIndex }}"
                 x-data="{
                     slowSpeech: false,
@@ -862,7 +862,10 @@
 
     {{-- Fixed Bottom Feedback Drawer --}}
     @if(! $completed && ! $failedOutOfHearts && $currentQuestion)
-        <footer class="fixed bottom-0 inset-x-0 z-30 border-t transition-colors {{ ! $checked ? 'border-slate-200/90 bg-white' : ($isCorrect ? 'border-emerald-200 bg-[#DCFCE7]' : 'border-rose-200 bg-[#FEE2E2]') }}">
+        <footer
+            class="fixed bottom-0 inset-x-0 z-30 border-t transition-colors {{ ! $checked ? 'border-slate-200/90 bg-white/95 backdrop-blur-md' : ($isCorrect ? 'border-emerald-200 bg-[#DCFCE7]' : 'border-rose-200 bg-[#FEE2E2]') }}"
+            style="padding-bottom: env(safe-area-inset-bottom, 0px);"
+        >
             <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 @if(! $checked)
                     <div class="hidden sm:block text-xs font-bold text-slate-400">

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\LessonStatus;
 use App\Livewire\LearningPath;
+use App\Models\Lesson;
 use App\Models\Module;
 use App\Models\User;
 use App\Models\UserLessonProgress;
@@ -26,6 +27,8 @@ class ResponsiveLayoutAndQuestsTest extends TestCase
         $response = $this->get('/learn');
         $response->assertOk()
             ->assertSee('DataLingo')
+            ->assertSee('safe-area-inset-bottom')
+            ->assertSee('pt-16 lg:pt-0 pb-24 lg:pb-8')
             ->assertSee('الدليل / المصطلحات')
             ->assertSee('تركيز الامتحان / دفتر المصادر')
             ->assertSee('تقدم الإتقان والمستوى')
@@ -33,6 +36,18 @@ class ResponsiveLayoutAndQuestsTest extends TestCase
             ->assertSee('صندوق نقطة تفتيش الامتحان')
             ->assertSee('الاستيراد')
             ->assertSee('حسابي');
+
+        // Lesson player uses distraction-free layout without the global 5-tab mobile bottom nav
+        $lesson = Lesson::query()->where('is_published', true)->firstOrFail();
+        $lessonResponse = $this->get(route('lesson.play', $lesson));
+        $lessonResponse->assertOk()
+            ->assertSee('pb-28 sm:pb-32')
+            ->assertDontSee('grid grid-cols-5 items-center h-16');
+
+        // SmartReview also keeps distraction-free bottom drawer without global mobile nav
+        $this->get(route('review'))
+            ->assertOk()
+            ->assertDontSee('grid grid-cols-5 items-center h-16');
     }
 
     public function test_checkpoint_bonus_unlocks_on_lesson_completion_and_awards_xp_once(): void

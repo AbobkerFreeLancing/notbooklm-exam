@@ -8,7 +8,7 @@
 
     @include('partials.head-assets')
 </head>
-<body class="min-h-screen bg-[#F8F9FB] text-slate-900 antialiased">
+<body class="min-h-screen bg-[#F8F9FB] text-slate-900 antialiased overflow-x-clip">
     {{ $slot }}
 
     @include('partials.app-scripts')
