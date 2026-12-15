@@ -178,6 +178,7 @@
                                         <option value="multiple_choice">multiple_choice</option>
                                         <option value="translation">translation</option>
                                         <option value="fill_blank">fill_blank</option>
+                                        <option value="word_matching">word_matching</option>
                                     </select>
                                 </div>
                                 <button type="button" wire:click="removeQuestion({{ $qIdx }})" class="px-3 py-1 rounded-lg bg-[#FEE2E2] hover:bg-rose-200 text-[#B91C1C] text-xs font-bold cursor-pointer">

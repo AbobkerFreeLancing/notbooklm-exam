@@ -2,6 +2,8 @@
     class="min-h-screen flex flex-col justify-between bg-[#F8F9FB]"
     x-data
     @feedback-tone.window="window.playFeedbackTone($event.detail.isCorrect)"
+    @speak-term.window="window.speakEnglish($event.detail.text, 0.95)"
+    @match-mismatch.window="setTimeout(() => $wire.clearMatchError(), 700)"
 >
     {{-- Distraction-Free Academic Header --}}
     <header class="bg-white border-b border-slate-200/90">
@@ -198,6 +200,7 @@
                                 @case('translation') ترتيب ترجمة المصطلح @break
                                 @case('fill_blank') إكمال عبارة الامتحان @break
                                 @case('listening') استماع وكتابة @break
+                                @case('word_matching') لعبة المطابقة بالكلمات @break
                             @endswitch
                         </span>
                         <span class="px-2 py-1 rounded-lg bg-[#F8F9FB] border border-slate-200/80 text-[11px] font-semibold text-slate-500 font-tech" dir="ltr">
@@ -372,6 +375,71 @@
                             class="w-full rounded-xl border border-slate-200 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-100 focus:outline-none px-4 py-3 text-sm font-semibold bg-[#F8F9FB]"
                         >
                     </div>
+                @elseif($currentQuestion['type'] === 'word_matching')
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                            <span>اختر مصطلحاً إنجليزياً ثم طابقه مع معناه العربي</span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] font-tech" dir="ltr">
+                                {{ count($matchedPairs) }} / {{ count($currentQuestion['match_pairs'] ?? []) }}
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {{-- English Column --}}
+                            <div class="space-y-2.5" dir="ltr">
+                                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-tech px-1">
+                                    Exam Terms (EN)
+                                </p>
+                                @foreach($currentQuestion['match_left'] ?? [] as $leftWord)
+                                    @php
+                                        $isMatched = isset($matchedPairs[$leftWord]);
+                                        $isWrong = ($matchWrongPair['left'] ?? null) === $leftWord;
+                                        $isSelected = $selectedLeftKey === $leftWord;
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        wire:click="selectMatchLeft(@js($leftWord))"
+                                        @disabled($isMatched || $checked)
+                                        class="w-full text-left px-4 py-3 rounded-2xl border border-b-2 font-tech text-sm font-semibold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')) }}"
+                                    >
+                                        <span>{{ $leftWord }}</span>
+                                        @if($isMatched)
+                                            <svg class="w-4 h-4 shrink-0 text-[#15803D]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="20 6 9 17 4 12"/>
+                                            </svg>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            {{-- Arabic Column --}}
+                            <div class="space-y-2.5" dir="rtl">
+                                <p class="text-[11px] font-bold text-slate-400 px-1">
+                                    المعنى / الترجمة (AR)
+                                </p>
+                                @foreach($currentQuestion['match_right'] ?? [] as $rightWord)
+                                    @php
+                                        $isMatched = in_array($rightWord, $matchedPairs, true);
+                                        $isWrong = ($matchWrongPair['right'] ?? null) === $rightWord;
+                                        $isSelected = $selectedRightKey === $rightWord;
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        wire:click="selectMatchRight(@js($rightWord))"
+                                        @disabled($isMatched || $checked)
+                                        class="w-full text-right px-4 py-3 rounded-2xl border border-b-2 text-sm font-bold transition flex items-center justify-between gap-2 {{ $isMatched ? 'bg-[#DCFCE7] border-emerald-300 text-[#15803D] cursor-default opacity-80' : ($isWrong ? 'bg-[#FEE2E2] border-rose-400 text-[#B91C1C]' : ($isSelected ? 'bg-[#EEF2FF] border-[#4F46E5] text-[#4F46E5] ring-2 ring-indigo-100 cursor-pointer' : 'bg-white border-slate-200/90 hover:border-indigo-300 hover:bg-[#F8F9FB] text-slate-800 cursor-pointer active:border-b active:translate-y-0.5')) }}"
+                                    >
+                                        <span>{{ $rightWord }}</span>
+                                        @if($isMatched)
+                                            <svg class="w-4 h-4 shrink-0 text-[#15803D]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="20 6 9 17 4 12"/>
+                                            </svg>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
                 @endif
             </div>
         @endif
@@ -385,14 +453,20 @@
                     <div class="hidden sm:block text-xs font-bold text-slate-400">
                         السؤال {{ $currentIndex + 1 }} من {{ count($questions) }}
                     </div>
-                    <button
-                        type="button"
-                        wire:click="checkAnswer"
-                        @disabled(! $this->canCheck())
-                        class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm transition {{ $this->canCheck() ? 'bg-[#4F46E5] hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed' }}"
-                    >
-                        تحقق من الإجابة
-                    </button>
+                    @if($currentQuestion['type'] === 'word_matching')
+                        <span class="w-full sm:w-auto text-center px-6 py-2.5 rounded-xl bg-[#EEF2FF] text-[#4F46E5] font-bold text-xs sm:text-sm">
+                            طابق كل الأزواج للمتابعة ({{ count($matchedPairs) }}/{{ count($currentQuestion['match_pairs'] ?? []) }})
+                        </span>
+                    @else
+                        <button
+                            type="button"
+                            wire:click="checkAnswer"
+                            @disabled(! $this->canCheck())
+                            class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm transition {{ $this->canCheck() ? 'bg-[#4F46E5] hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed' }}"
+                        >
+                            تحقق من الإجابة
+                        </button>
+                    @endif
                 @elseif($isCorrect)
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-white text-[#15803D] flex items-center justify-center shrink-0 shadow-2xs">

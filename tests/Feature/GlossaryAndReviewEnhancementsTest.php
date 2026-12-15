@@ -116,18 +116,23 @@ class GlossaryAndReviewEnhancementsTest extends TestCase
             ->assertSet('dueSummaryCount', $dueQuestions->count())
             ->assertSee('الأسئلة المستحقة للمراجعة اليوم');
 
-        if ($firstQuestion->type->value === 'translation') {
+        if ($firstQuestion->type->value === 'word_matching') {
+            foreach (json_decode($firstQuestion->correct_answer, true) as $en => $ar) {
+                $review->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
+            }
+        } elseif ($firstQuestion->type->value === 'translation') {
             foreach (explode(' ', $firstQuestion->correct_answer) as $word) {
                 $idx = array_search($word, $firstQuestion->options, true);
                 $review->call('addWordFromBank', $idx);
             }
+            $review->call('checkAnswer');
         } else {
-            $review->call('selectOption', $firstQuestion->correct_answer);
+            $review->call('selectOption', $firstQuestion->correct_answer)
+                ->call('checkAnswer');
         }
 
         // Immediately updates SpacedRepetition & awards 5 XP on checkAnswer
-        $review->call('checkAnswer')
-            ->assertSet('isCorrect', true)
+        $review->assertSet('isCorrect', true)
             ->assertSet('sessionXpEarned', 5);
 
         $this->assertSame(5, $user->fresh()->total_xp);

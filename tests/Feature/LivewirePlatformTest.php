@@ -32,7 +32,7 @@ class LivewirePlatformTest extends TestCase
         $this->assertSame(3, Module::query()->count());
         $this->assertSame(6, Lesson::query()->count());
         $this->assertSame(15, Term::query()->count());
-        $this->assertSame(30, Question::query()->count());
+        $this->assertSame(33, Question::query()->count());
 
         $testUser = User::query()->where('email', 'test@example.com')->first();
         $this->assertNotNull($testUser);
@@ -132,18 +132,23 @@ class LivewirePlatformTest extends TestCase
         $component = Livewire::test(LessonPlayer::class, ['lesson' => $lesson]);
 
         foreach ($lesson->questions()->orderBy('order_index')->get() as $question) {
-            if ($question->type->value === 'translation') {
+            if ($question->type->value === 'word_matching') {
+                foreach (json_decode($question->correct_answer, true) as $en => $ar) {
+                    $component->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
+                }
+            } elseif ($question->type->value === 'translation') {
                 $words = explode(' ', $question->correct_answer);
                 foreach ($words as $word) {
                     $idx = array_search($word, $question->options, true);
                     $component->call('addWordFromBank', $idx);
                 }
+                $component->call('checkAnswer');
             } else {
-                $component->call('selectOption', $question->correct_answer);
+                $component->call('selectOption', $question->correct_answer)
+                    ->call('checkAnswer');
             }
 
-            $component->call('checkAnswer')
-                ->assertSet('isCorrect', true)
+            $component->assertSet('isCorrect', true)
                 ->call('nextQuestion');
         }
 
@@ -170,17 +175,22 @@ class LivewirePlatformTest extends TestCase
             ->assertSee('مراجعة ذكية');
 
         foreach ($dueQuestions as $question) {
-            if ($question->type->value === 'translation') {
+            if ($question->type->value === 'word_matching') {
+                foreach (json_decode($question->correct_answer, true) as $en => $ar) {
+                    $component->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
+                }
+            } elseif ($question->type->value === 'translation') {
                 foreach (explode(' ', $question->correct_answer) as $word) {
                     $idx = array_search($word, $question->options, true);
                     $component->call('addWordFromBank', $idx);
                 }
+                $component->call('checkAnswer');
             } else {
-                $component->call('selectOption', $question->correct_answer);
+                $component->call('selectOption', $question->correct_answer)
+                    ->call('checkAnswer');
             }
 
-            $component->call('checkAnswer')
-                ->assertSet('isCorrect', true)
+            $component->assertSet('isCorrect', true)
                 ->call('nextQuestion');
         }
 

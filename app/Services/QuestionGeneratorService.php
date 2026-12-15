@@ -109,6 +109,14 @@ class QuestionGeneratorService
             }
         }
 
+        if (count($seenTerms) >= 2) {
+            $matching = $this->buildWordMatching($terms);
+            $matchingSig = self::questionSignature($matching['type'], $matching['prompt']);
+            if ($matching['options'] !== [] && ! isset($seenSignatures[$matchingSig])) {
+                $questions[] = $matching;
+            }
+        }
+
         return $questions;
     }
 
@@ -227,5 +235,40 @@ class QuestionGeneratorService
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $terms
+     * @return array<string, mixed>
+     */
+    private function buildWordMatching(array $terms): array
+    {
+        $pairs = [];
+        $optionRows = [];
+
+        foreach ($terms as $term) {
+            $english = trim((string) ($term['english_term'] ?? $term['term'] ?? ''));
+            $arabic = trim((string) ($term['arabic_translation'] ?? $term['translation'] ?? ''));
+
+            if ($english === '' || $arabic === '' || isset($pairs[$english])) {
+                continue;
+            }
+
+            $pairs[$english] = $arabic;
+            $optionRows[] = ['en' => $english, 'ar' => $arabic];
+
+            if (count($pairs) >= 6) {
+                break;
+            }
+        }
+
+        return [
+            'english_term' => '',
+            'type' => QuestionType::WordMatching->value,
+            'prompt' => 'طابق كل مصطلح إنجليزي من المحاضرة بالمعنى العربي الصحيح:',
+            'options' => $optionRows,
+            'correct_answer' => json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'hint' => 'اربط كل مصطلح كما يرد في الامتحان بمعناه العربي الدقيق.',
+        ];
     }
 }

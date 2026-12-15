@@ -47,6 +47,18 @@ class LessonPlayer extends Component
     /** @var array<int, int> */
     public array $selectedWordIndices = [];
 
+    public ?string $selectedLeftKey = null;
+
+    public ?string $selectedRightKey = null;
+
+    /** @var array<string, string> */
+    public array $matchedPairs = [];
+
+    /** @var array{left?: string, right?: string} */
+    public array $matchWrongPair = [];
+
+    public int $matchMistakes = 0;
+
     public bool $checked = false;
 
     public bool $isCorrect = false;
@@ -144,6 +156,59 @@ class LessonPlayer extends Component
         }
 
         array_splice($this->selectedWordIndices, $position, 1);
+    }
+
+    public function selectMatchLeft(
+        string $leftText,
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): void {
+        if ($this->checked || $this->failedOutOfHearts || isset($this->matchedPairs[$leftText])) {
+            return;
+        }
+
+        $this->matchWrongPair = [];
+
+        if ($this->selectedLeftKey === $leftText) {
+            $this->selectedLeftKey = null;
+
+            return;
+        }
+
+        $this->selectedLeftKey = $leftText;
+
+        if ($this->selectedRightKey !== null) {
+            $this->evaluateMatchPair($gamificationService, $spacedRepetitionService);
+        }
+    }
+
+    public function selectMatchRight(
+        string $rightText,
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): void {
+        if ($this->checked || $this->failedOutOfHearts || in_array($rightText, $this->matchedPairs, true)) {
+            return;
+        }
+
+        $this->matchWrongPair = [];
+
+        if ($this->selectedRightKey === $rightText) {
+            $this->selectedRightKey = null;
+
+            return;
+        }
+
+        $this->selectedRightKey = $rightText;
+
+        if ($this->selectedLeftKey !== null) {
+            $this->evaluateMatchPair($gamificationService, $spacedRepetitionService);
+        }
+    }
+
+    public function clearMatchError(): void
+    {
+        $this->matchWrongPair = [];
     }
 
     public function checkAnswer(
@@ -288,27 +353,138 @@ class LessonPlayer extends Component
      */
     private function mapQuestions(Collection $questions): void
     {
-        $this->questions = $questions->map(fn (Question $q): array => [
-            'id' => $q->id,
-            'term_id' => $q->term_id,
-            'type' => $q->type->value,
-            'prompt' => $q->prompt,
-            'options' => $q->options ?? [],
-            'hint' => $q->hint,
-            'audio_url' => $q->audio_url ?: $q->term?->audio_url,
-            'english_term' => $q->term?->english_term,
-        ])->values()->all();
+        $this->questions = $questions->map(function (Question $q): array {
+            $matchPairs = [];
+            $matchLeft = [];
+            $matchRight = [];
+
+            if ($q->type === QuestionType::WordMatching) {
+                $decoded = json_decode((string) $q->correct_answer, true);
+                if (is_array($decoded) && $decoded !== []) {
+                    $matchPairs = $decoded;
+                } elseif (is_array($q->options)) {
+                    foreach ($q->options as $row) {
+                        if (is_array($row) && isset($row['en'], $row['ar'])) {
+                            $matchPairs[(string) $row['en']] = (string) $row['ar'];
+                        }
+                    }
+                }
+
+                $matchLeft = array_keys($matchPairs);
+                $matchRight = array_values($matchPairs);
+                shuffle($matchLeft);
+                shuffle($matchRight);
+            }
+
+            return [
+                'id' => $q->id,
+                'term_id' => $q->term_id,
+                'type' => $q->type->value,
+                'prompt' => $q->prompt,
+                'options' => $q->options ?? [],
+                'hint' => $q->hint,
+                'audio_url' => $q->audio_url ?: $q->term?->audio_url,
+                'english_term' => $q->term?->english_term,
+                'match_pairs' => $matchPairs,
+                'match_left' => $matchLeft,
+                'match_right' => $matchRight,
+            ];
+        })->values()->all();
     }
 
     private function resetQuestionInput(): void
     {
         $this->selectedAnswer = '';
         $this->selectedWordIndices = [];
+        $this->selectedLeftKey = null;
+        $this->selectedRightKey = null;
+        $this->matchedPairs = [];
+        $this->matchWrongPair = [];
+        $this->matchMistakes = 0;
         $this->checked = false;
         $this->isCorrect = false;
         $this->feedbackCorrectAnswer = '';
         $this->feedbackArabicExplanation = null;
         $this->feedbackHint = null;
+    }
+
+    private function evaluateMatchPair(
+        GamificationService $gamificationService,
+        SpacedRepetitionService $spacedRepetitionService,
+    ): void {
+        $questionData = $this->questions[$this->currentIndex] ?? null;
+        if (! $questionData || $questionData['type'] !== QuestionType::WordMatching->value) {
+            return;
+        }
+
+        $left = (string) $this->selectedLeftKey;
+        $right = (string) $this->selectedRightKey;
+        $expectedPairs = $questionData['match_pairs'] ?? [];
+
+        $this->selectedLeftKey = null;
+        $this->selectedRightKey = null;
+
+        $isPairMatch = isset($expectedPairs[$left])
+            && Question::normalizeText((string) $expectedPairs[$left]) === Question::normalizeText($right);
+
+        $user = Auth::user();
+
+        if (! $isPairMatch) {
+            $this->matchMistakes++;
+            $this->matchWrongPair = ['left' => $left, 'right' => $right];
+
+            if (! $this->isReviewMode) {
+                if ($user) {
+                    $this->hearts = $gamificationService->loseHeart($user)->hearts;
+                } else {
+                    $this->hearts = max(0, $this->hearts - 1);
+                }
+
+                if ($this->hearts <= 0) {
+                    $this->failedOutOfHearts = true;
+                }
+            }
+
+            $this->dispatch('stats-updated');
+            $this->dispatch('feedback-tone', isCorrect: false);
+            $this->dispatch('match-mismatch');
+
+            return;
+        }
+
+        $this->matchedPairs[$left] = $right;
+        $this->matchWrongPair = [];
+        $this->dispatch('speak-term', text: $left);
+
+        if (count($this->matchedPairs) < count($expectedPairs)) {
+            $this->dispatch('feedback-tone', isCorrect: true);
+
+            return;
+        }
+
+        $question = Question::query()->with('term')->findOrFail($questionData['id']);
+
+        $this->isCorrect = $question->checkAnswer($this->matchedPairs);
+        $this->checked = true;
+        $this->feedbackCorrectAnswer = 'تمت مطابقة جميع الأزواج بنجاح';
+        $this->feedbackArabicExplanation = $question->term?->explanation ?: $question->term?->arabic_translation;
+        $this->feedbackHint = $question->hint;
+
+        if ($this->isCorrect) {
+            $this->correctCount++;
+            if ($user && $this->isReviewMode) {
+                $gamificationService->awardXp($user, self::REVIEW_XP_PER_CORRECT);
+                $this->sessionXpEarned += self::REVIEW_XP_PER_CORRECT;
+            }
+        }
+
+        if ($user && $question->term) {
+            $rating = $this->matchMistakes === 0 ? 3 : 2;
+            $spacedRepetitionService->recordReview($user, $question->term, $rating);
+        }
+
+        $this->dispatch('stats-updated');
+        $this->dispatch('feedback-tone', isCorrect: true);
     }
 
     /**

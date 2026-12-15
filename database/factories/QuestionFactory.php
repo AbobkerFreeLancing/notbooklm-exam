@@ -88,4 +88,34 @@ class QuestionFactory extends Factory
             'audio_url' => $audioUrl ?? $this->faker->url().'/audio.mp3',
         ]);
     }
+
+    /**
+     * @param  array<string, string>|null  $pairs
+     */
+    public function wordMatching(
+        ?array $pairs = null,
+        string $prompt = 'طابق كل مصطلح إنجليزي بالترجمة العربية الصحيحة:',
+        ?string $hint = 'ركز على المصطلحات الأساسية كما ترد في أسئلة الامتحان.',
+    ): static {
+        $resolvedPairs = $pairs ?? [
+            'Sequential access' => 'الوصول التسلسلي',
+            'Direct access' => 'الوصول المباشر',
+            'Relational model' => 'النموذج العلائقي',
+            'Schema definition' => 'تعريف المخطط',
+        ];
+
+        $optionRows = [];
+        foreach ($resolvedPairs as $en => $ar) {
+            $optionRows[] = ['en' => $en, 'ar' => $ar];
+        }
+
+        return $this->state(fn (): array => [
+            'type' => QuestionType::WordMatching,
+            'prompt' => $prompt,
+            'options' => $optionRows,
+            'correct_answer' => json_encode($resolvedPairs, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'hint' => $hint,
+            'audio_url' => null,
+        ]);
+    }
 }

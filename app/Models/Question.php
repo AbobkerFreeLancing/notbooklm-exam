@@ -65,6 +65,7 @@ class Question extends Model
                 (string) $this->correct_answer,
             ),
             QuestionType::FillBlank => $this->checkFillBlank($submittedAnswer),
+            QuestionType::WordMatching => $this->checkWordMatching($submittedAnswer),
         };
     }
 
@@ -108,6 +109,28 @@ class Question extends Model
         }
 
         return $this->checkNormalizedString($submittedAnswer, (string) $this->correct_answer);
+    }
+
+    private function checkWordMatching(mixed $submittedAnswer): bool
+    {
+        $expectedPairs = json_decode((string) $this->correct_answer, true);
+
+        if (! is_array($expectedPairs) || $expectedPairs === [] || ! is_array($submittedAnswer)) {
+            return false;
+        }
+
+        if (count($submittedAnswer) !== count($expectedPairs)) {
+            return false;
+        }
+
+        foreach ($expectedPairs as $left => $right) {
+            $submittedRight = $submittedAnswer[$left] ?? null;
+            if (! $this->checkNormalizedString($submittedRight, (string) $right)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function checkNormalizedString(mixed $submittedAnswer, string $expected): bool

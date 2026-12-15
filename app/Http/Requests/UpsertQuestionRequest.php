@@ -28,10 +28,12 @@ class UpsertQuestionRequest extends FormRequest
             'term_id' => ['nullable', 'integer', 'exists:terms,id'],
             'type' => [$presence, Rule::enum(QuestionType::class)],
             'prompt' => [$presence, 'string', 'min:1'],
-            'options' => $resolvedType === QuestionType::MultipleChoice
+            'options' => in_array($resolvedType, [QuestionType::MultipleChoice, QuestionType::WordMatching], true)
                 ? [$presence, 'array', 'min:2']
                 : ['nullable', 'array'],
-            'options.*' => ['required_with:options', 'string', 'min:1'],
+            'options.*' => $resolvedType === QuestionType::WordMatching
+                ? ['required_with:options']
+                : ['required_with:options', 'string', 'min:1'],
             'correct_answer' => [$presence],
             'hint' => ['nullable', 'string', 'max:255'],
             'audio_url' => $resolvedType === QuestionType::Listening

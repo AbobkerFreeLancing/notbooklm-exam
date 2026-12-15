@@ -124,17 +124,22 @@ class LectureImportTest extends TestCase
 
         foreach ($questions as $qData) {
             $question = Question::query()->findOrFail($qData['id']);
-            if ($question->type->value === 'translation') {
+            if ($question->type->value === 'word_matching') {
+                foreach (json_decode($question->correct_answer, true) as $en => $ar) {
+                    $review->call('selectMatchLeft', $en)->call('selectMatchRight', $ar);
+                }
+            } elseif ($question->type->value === 'translation') {
                 foreach (explode(' ', $question->correct_answer) as $word) {
                     $idx = array_search($word, $question->options, true);
                     $review->call('addWordFromBank', $idx);
                 }
+                $review->call('checkAnswer');
             } else {
-                $review->call('selectOption', $question->correct_answer);
+                $review->call('selectOption', $question->correct_answer)
+                    ->call('checkAnswer');
             }
 
-            $review->call('checkAnswer')
-                ->call('nextQuestion');
+            $review->call('nextQuestion');
         }
 
         $review->assertSet('completed', true)

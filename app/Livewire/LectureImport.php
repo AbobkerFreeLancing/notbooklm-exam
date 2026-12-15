@@ -86,9 +86,13 @@ class LectureImport extends Component
             $this->chunks = $prepared['chunks'];
             $this->draftTerms = $prepared['terms'];
             $this->draftQuestions = array_map(function (array $q): array {
-                $q['options_text'] = isset($q['options']) && is_array($q['options'])
-                    ? implode(', ', $q['options'])
-                    : '';
+                if (isset($q['options']) && is_array($q['options'])) {
+                    $q['options_text'] = ($q['type'] ?? '') === QuestionType::WordMatching->value
+                        ? json_encode($q['options'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+                        : implode(', ', $q['options']);
+                } else {
+                    $q['options_text'] = '';
+                }
 
                 return $q;
             }, $prepared['questions']);
@@ -205,7 +209,13 @@ class LectureImport extends Component
         }
 
         $normalizedQuestions = array_map(function (array $q): array {
-            $q['options'] = array_values(array_filter(array_map('trim', explode(',', (string) ($q['options_text'] ?? '')))));
+            $rawOptions = trim((string) ($q['options_text'] ?? ''));
+            if (($q['type'] ?? '') === QuestionType::WordMatching->value && $rawOptions !== '') {
+                $decoded = json_decode($rawOptions, true);
+                $q['options'] = is_array($decoded) ? $decoded : [];
+            } else {
+                $q['options'] = array_values(array_filter(array_map('trim', explode(',', $rawOptions))));
+            }
 
             return $q;
         }, $this->draftQuestions);

@@ -8,4 +8,5 @@ enum QuestionType: string
     case Translation = 'translation';
     case FillBlank = 'fill_blank';
     case Listening = 'listening';
+    case WordMatching = 'word_matching';
 }
