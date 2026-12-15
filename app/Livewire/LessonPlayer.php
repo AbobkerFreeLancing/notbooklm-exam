@@ -61,7 +61,7 @@ class LessonPlayer extends Component
         if ($user = Auth::user()) {
             $rechargedUser = $gamificationService->rechargeHearts($user);
             $this->hearts = max(0, min(GamificationService::MAX_HEARTS, $rechargedUser->hearts));
-            if ($this->hearts <= 0) {
+            if (! $this->isReviewMode && $this->hearts <= 0) {
                 $this->failedOutOfHearts = true;
             }
         }
@@ -185,7 +185,7 @@ class LessonPlayer extends Component
             return;
         }
 
-        if ($this->hearts <= 0) {
+        if (! $this->isReviewMode && $this->hearts <= 0) {
             $this->failedOutOfHearts = true;
 
             return;
@@ -229,10 +229,16 @@ class LessonPlayer extends Component
         return trim($this->selectedAnswer) !== '';
     }
 
-    public function render(): View
+    public function render(GamificationService $gamificationService): View
     {
+        $nextHeartMinutes = null;
+        if ($this->failedOutOfHearts && ($user = Auth::user())) {
+            $nextHeartMinutes = $gamificationService->minutesUntilNextHeart($user->fresh() ?? $user);
+        }
+
         return view('livewire.lesson-player', [
             'currentQuestion' => $this->questions[$this->currentIndex] ?? null,
+            'nextHeartMinutes' => $nextHeartMinutes,
         ]);
     }
 
@@ -300,12 +306,20 @@ class LessonPlayer extends Component
                 $updatedUser = $gamificationService->awardXp($user, $xpEarned);
                 $updatedUser = $gamificationService->updateStreak($updatedUser);
 
+                $heartEarned = false;
+                if ($updatedUser->hearts < GamificationService::MAX_HEARTS && $this->correctCount > 0) {
+                    $updatedUser = $gamificationService->earnHeartFromReview($updatedUser);
+                    $this->hearts = $updatedUser->hearts;
+                    $heartEarned = true;
+                }
+
                 $this->completionSummary = [
                     'score_percentage' => $scorePercentage,
                     'passed' => true,
                     'xp_awarded' => $xpEarned,
                     'total_xp' => $updatedUser->total_xp,
                     'current_streak' => $updatedUser->current_streak,
+                    'heart_earned' => $heartEarned,
                 ];
             } elseif ($this->lesson) {
                 $result = $gamificationService->recordLessonCompletion($user, $this->lesson, $scorePercentage);

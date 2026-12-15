@@ -152,6 +152,53 @@ class GamificationService
     }
 
     /**
+     * Award +1 heart (up to MAX_HEARTS) when a user completes a smart review session.
+     */
+    public function earnHeartFromReview(User $user, ?CarbonInterface $now = null): User
+    {
+        $currentTime = ($now ?? Carbon::now())->toImmutable();
+
+        return DB::transaction(function () use ($user, $currentTime): User {
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $this->applyHeartRecharge($lockedUser, $currentTime);
+
+            if ($lockedUser->hearts < self::MAX_HEARTS) {
+                $lockedUser->hearts += 1;
+                if ($lockedUser->hearts >= self::MAX_HEARTS) {
+                    $lockedUser->hearts_updated_at = null;
+                }
+                $lockedUser->save();
+            }
+
+            return $lockedUser;
+        });
+    }
+
+    /**
+     * Calculate remaining minutes until the next heart recharges, or null if hearts are full.
+     */
+    public function minutesUntilNextHeart(User $user, ?CarbonInterface $now = null): ?int
+    {
+        if ($user->hearts >= self::MAX_HEARTS) {
+            return null;
+        }
+
+        if (! $user->hearts_updated_at) {
+            return self::HEART_RECHARGE_MINUTES;
+        }
+
+        $currentTime = ($now ?? Carbon::now())->toImmutable();
+        if ($user->hearts_updated_at->greaterThanOrEqualTo($currentTime)) {
+            return self::HEART_RECHARGE_MINUTES;
+        }
+
+        $elapsed = (int) $user->hearts_updated_at->diffInMinutes($currentTime);
+        $remainder = $elapsed % self::HEART_RECHARGE_MINUTES;
+
+        return max(1, self::HEART_RECHARGE_MINUTES - $remainder);
+    }
+
+    /**
      * Record a lesson completion, award XP, update daily logs & streaks,
      * and unlock the next lesson when the score meets the 70% threshold.
      *

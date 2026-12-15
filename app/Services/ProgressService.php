@@ -322,6 +322,7 @@ class ProgressService
     {
         $nextLesson = Lesson::query()
             ->where('module_id', $completedLesson->module_id)
+            ->where('is_published', true)
             ->where('order_index', '>', $completedLesson->order_index)
             ->orderBy('order_index')
             ->first();
@@ -335,7 +336,7 @@ class ProgressService
                     ->orderBy('order_index')
                     ->first();
 
-                $nextLesson = $nextModule?->lessons()->first();
+                $nextLesson = $nextModule?->lessons()->where('is_published', true)->first();
             }
         }
 

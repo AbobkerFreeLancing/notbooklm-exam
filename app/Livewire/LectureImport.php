@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Enums\QuestionType;
+use App\Models\Lesson;
+use App\Models\Module;
+use App\Services\LectureImportService;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+use Throwable;
+
+#[Layout('layouts.app')]
+#[Title('استيراد المحاضرات وتوليد الأسئلة — DataLingo')]
+class LectureImport extends Component
+{
+    use WithFileUploads;
+
+    public $pdfFile = null;
+
+    public string $lectureText = '';
+
+    public ?int $moduleId = null;
+
+    public bool $createNewModule = false;
+
+    public string $newModuleTitle = '';
+
+    public string $newModuleTitleAr = '';
+
+    public string $lessonTitle = '';
+
+    public string $lessonTitleAr = '';
+
+    public int $xpReward = 25;
+
+    /** @var array<int, array{index: int, title: string, content: string}> */
+    public array $chunks = [];
+
+    /** @var array<int, array<string, mixed>> */
+    public array $draftTerms = [];
+
+    /** @var array<int, array<string, mixed>> */
+    public array $draftQuestions = [];
+
+    public bool $hasExtracted = false;
+
+    public ?string $statusMessage = null;
+
+    public ?string $errorMessage = null;
+
+    public ?int $savedLessonId = null;
+
+    public function mount(): void
+    {
+        $this->moduleId = Module::query()->orderBy('order_index')->value('id');
+    }
+
+    public function extract(LectureImportService $importService): void
+    {
+        $this->reset(['statusMessage', 'errorMessage', 'savedLessonId']);
+
+        $this->validate([
+            'pdfFile' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'lectureText' => ['nullable', 'string'],
+        ]);
+
+        try {
+            $rawText = trim($this->lectureText);
+
+            if ($this->pdfFile) {
+                $rawText = $importService->extractTextFromUploadedFile($this->pdfFile);
+            }
+
+            if ($rawText === '') {
+                $this->errorMessage = 'يرجى رفع ملف PDF يحتوي على نص قابل للاستخراج أو لصق نص المحاضرة.';
+
+                return;
+            }
+
+            $prepared = $importService->prepareFromText($rawText);
+
+            $this->chunks = $prepared['chunks'];
+            $this->draftTerms = $prepared['terms'];
+            $this->draftQuestions = array_map(function (array $q): array {
+                $q['options_text'] = isset($q['options']) && is_array($q['options'])
+                    ? implode(', ', $q['options'])
+                    : '';
+
+                return $q;
+            }, $prepared['questions']);
+
+            if ($this->lessonTitle === '' && isset($this->chunks[0]['title'])) {
+                $this->lessonTitle = $this->chunks[0]['title'];
+            }
+            if ($this->lessonTitleAr === '') {
+                $this->lessonTitleAr = 'درس مستورد من المحاضرة';
+            }
+
+            $this->hasExtracted = true;
+            $this->statusMessage = sprintf(
+                'تم استخراج %d شريحة و%d مصطلح وتوليد %d سؤال مسودة للمراجعة.',
+                count($this->chunks),
+                count($this->draftTerms),
+                count($this->draftQuestions),
+            );
+        } catch (Throwable $e) {
+            $this->errorMessage = 'تعذر تحليل ملف PDF: '.$e->getMessage();
+        }
+    }
+
+    public function removeTerm(int $index): void
+    {
+        if (isset($this->draftTerms[$index])) {
+            array_splice($this->draftTerms, $index, 1);
+        }
+    }
+
+    public function removeQuestion(int $index): void
+    {
+        if (isset($this->draftQuestions[$index])) {
+            array_splice($this->draftQuestions, $index, 1);
+        }
+    }
+
+    public function addQuestion(): void
+    {
+        $this->draftQuestions[] = [
+            'english_term' => $this->draftTerms[0]['english_term'] ?? '',
+            'type' => QuestionType::MultipleChoice->value,
+            'prompt' => '',
+            'options_text' => '',
+            'correct_answer' => '',
+            'hint' => '',
+        ];
+    }
+
+    public function saveDraft(LectureImportService $importService): void
+    {
+        $this->persistLesson($importService, publish: false);
+    }
+
+    public function publish(LectureImportService $importService): void
+    {
+        $this->persistLesson($importService, publish: true);
+    }
+
+    public function publishExistingLesson(int $lessonId, LectureImportService $importService): void
+    {
+        $lesson = Lesson::query()->findOrFail($lessonId);
+        $importService->publishLesson($lesson);
+        $this->statusMessage = "تم نشر الدرس \"{$lesson->title_ar}\" وأصبح متاحاً في المسار التعليمي.";
+    }
+
+    public function deleteDraftLesson(int $lessonId): void
+    {
+        $lesson = Lesson::query()->where('is_published', false)->findOrFail($lessonId);
+        $title = $lesson->title_ar;
+        $lesson->delete();
+        $this->statusMessage = "تم حذف المسودة \"{$title}\".";
+    }
+
+    public function render(): View
+    {
+        $modules = Module::query()->orderBy('order_index')->get();
+        $draftLessons = Lesson::query()
+            ->where('is_published', false)
+            ->with('module')
+            ->withCount('questions')
+            ->latest('id')
+            ->get();
+
+        return view('livewire.lecture-import', [
+            'modules' => $modules,
+            'draftLessons' => $draftLessons,
+        ]);
+    }
+
+    private function persistLesson(LectureImportService $importService, bool $publish): void
+    {
+        $this->reset(['statusMessage', 'errorMessage']);
+
+        $rules = [
+            'lessonTitle' => ['required', 'string', 'max:255'],
+            'lessonTitleAr' => ['required', 'string', 'max:255'],
+            'xpReward' => ['required', 'integer', 'min:5', 'max:500'],
+        ];
+
+        if ($this->createNewModule) {
+            $rules['newModuleTitle'] = ['required', 'string', 'max:255'];
+            $rules['newModuleTitleAr'] = ['required', 'string', 'max:255'];
+        } else {
+            $rules['moduleId'] = ['required', 'integer', 'exists:modules,id'];
+        }
+
+        $this->validate($rules);
+
+        if ($this->draftQuestions === []) {
+            $this->errorMessage = 'يجب أن يحتوي الدرس على سؤال واحد على الأقل قبل الحفظ.';
+
+            return;
+        }
+
+        $normalizedQuestions = array_map(function (array $q): array {
+            $q['options'] = array_values(array_filter(array_map('trim', explode(',', (string) ($q['options_text'] ?? '')))));
+
+            return $q;
+        }, $this->draftQuestions);
+
+        $module = $this->createNewModule
+            ? null
+            : Module::query()->findOrFail($this->moduleId);
+
+        $result = $importService->saveImportedLesson(
+            module: $module,
+            newModuleTitle: $this->newModuleTitle,
+            newModuleTitleAr: $this->newModuleTitleAr,
+            lessonTitle: $this->lessonTitle,
+            lessonTitleAr: $this->lessonTitleAr,
+            xpReward: $this->xpReward,
+            termsData: $this->draftTerms,
+            questionsData: $normalizedQuestions,
+            publish: $publish,
+        );
+
+        $this->savedLessonId = $result['lesson']->id;
+        $this->hasExtracted = false;
+        $this->chunks = [];
+        $this->draftTerms = [];
+        $this->draftQuestions = [];
+        $this->pdfFile = null;
+        $this->lectureText = '';
+        $this->lessonTitle = '';
+        $this->lessonTitleAr = '';
+
+        $this->statusMessage = $publish
+            ? "تم اعتماد ونشر الدرس ({$result['questions_saved']} أسئلة و{$result['terms_saved']} مصطلحات) وهو ظاهر الآن في المسار التعليمي."
+            : "تم حفظ الدرس كمسودة ({$result['questions_saved']} أسئلة و{$result['terms_saved']} مصطلحات) للمراجعة قبل النشر.";
+    }
+}

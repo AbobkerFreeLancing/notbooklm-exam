@@ -48,6 +48,12 @@
                     <span class="text-xl">📖</span>
                     <span>قاموس المصطلحات</span>
                 </a>
+
+                <a href="{{ route('admin.lectures.import') }}"
+                   class="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition {{ request()->routeIs('admin.lectures.import') ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-200' : 'text-slate-600 hover:bg-slate-100' }}">
+                    <span class="text-xl">📥</span>
+                    <span>استيراد المحاضرات</span>
+                </a>
             </nav>
 
             @auth

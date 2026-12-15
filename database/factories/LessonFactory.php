@@ -24,6 +24,7 @@ class LessonFactory extends Factory
             'title_ar' => 'الدرس الأول',
             'order_index' => $this->faker->numberBetween(1, 20),
             'xp_reward' => 10,
+            'is_published' => true,
         ];
     }
 }

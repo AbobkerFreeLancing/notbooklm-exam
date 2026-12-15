@@ -58,20 +58,26 @@
             <div class="text-center space-y-6 py-8">
                 <div class="text-6xl">💔</div>
                 <h1 class="text-3xl font-black text-slate-800">نفدت القلوب!</h1>
-                <p class="text-slate-500 font-semibold">يُعاد شحن القلوب تلقائياً بواقع قلب كل ساعتين، أو يمكنك إعادة المحاولة الآن.</p>
+                <p class="text-slate-500 font-semibold">
+                    يمكنك تعويض قلب فوراً عبر جلسة مراجعة سريعة، أو انتظار الشحن التلقائي
+                    @if($nextHeartMinutes)
+                        <span class="font-bold text-rose-600">(القلب القادم خلال {{ $nextHeartMinutes }} دقيقة)</span>.
+                    @else
+                        (قلب واحد كل ساعتين).
+                    @endif
+                </p>
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                    <button
-                        type="button"
-                        wire:click="retry"
-                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black transition cursor-pointer"
+                    <a
+                        href="{{ route('review') }}"
+                        class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 text-white font-black transition text-center"
                     >
-                        إعادة المحاولة
-                    </button>
+                        ❤️ مراجعة سريعة لتعويض قلب
+                    </a>
                     <a
                         href="{{ route('learn') }}"
                         class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border-b-4 border-slate-300 active:border-b-0 active:translate-y-1 text-slate-700 font-black transition text-center"
                     >
-                        العودة للمسار
+                        ⏳ انتظار الشحن والعودة للمسار
                     </a>
                 </div>
             </div>
@@ -93,6 +99,11 @@
                             {{ ($completionSummary['passed'] ?? false) ? 'تم تسجيل تقدمك وفتح الدرس التالي في المسار.' : 'تحتاج إلى نسبة 70% فأكثر لفتح الدرس التالي.' }}
                         @endif
                     </p>
+                    @if($isReviewMode && ($completionSummary['heart_earned'] ?? false))
+                        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 font-black text-sm">
+                            ❤️ تم تعويض +1 قلب لمواصلة التعلم!
+                        </div>
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
@@ -129,7 +140,7 @@
                 </div>
             </div>
         @elseif($currentQuestion)
-            <div class="space-y-8">
+            <div class="space-y-8" wire:key="question-card-{{ $currentQuestion['id'] }}-{{ $currentIndex }}">
                 <div class="space-y-3">
                     <div class="flex items-center justify-between gap-3">
                         <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-extrabold">

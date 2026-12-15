@@ -26,7 +26,7 @@ class LearningPath extends Component
         $modules = Module::query()
             ->where('is_published', true)
             ->orderBy('order_index')
-            ->with(['lessons' => fn ($q) => $q->orderBy('order_index')])
+            ->with(['lessons' => fn ($q) => $q->where('is_published', true)->orderBy('order_index')])
             ->get();
 
         $progressMap = $user

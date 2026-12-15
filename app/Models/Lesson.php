@@ -19,6 +19,7 @@ class Lesson extends Model
         'title_ar',
         'order_index',
         'xp_reward',
+        'is_published',
     ];
 
     /**
@@ -29,6 +30,7 @@ class Lesson extends Model
         return [
             'order_index' => 'integer',
             'xp_reward' => 'integer',
+            'is_published' => 'boolean',
         ];
     }
 
