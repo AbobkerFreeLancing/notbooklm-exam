@@ -7,7 +7,7 @@
         <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
             <div
                 class="h-full rounded-full transition-all duration-500 {{ $dailyGoalMet ? 'bg-[#15803D]' : 'bg-[#4F46E5]' }}"
-                style="width: {{ $this->dailyProgressPercentage() }}%"
+                @style(['width: '.$this->dailyProgressPercentage().'%'])
             ></div>
         </div>
         <span class="text-[11px] font-bold font-tech {{ $dailyGoalMet ? 'text-[#15803D]' : 'text-slate-700' }}" dir="ltr">

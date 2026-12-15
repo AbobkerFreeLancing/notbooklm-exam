@@ -32,7 +32,7 @@
             <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
                     class="h-full bg-[#4F46E5] rounded-full transition-all duration-500"
-                    style="width: {{ $this->progressPercentage() }}%"
+                    @style(['width: '.$this->progressPercentage().'%'])
                 ></div>
             </div>
 
@@ -342,7 +342,9 @@
                             <div class="flex items-center gap-1.5">
                                 <button
                                     type="button"
-                                    onclick="speakEnglish(@js($speechText), 0.95, @js($speechAudioUrl))"
+                                    data-speech-text="{{ $speechText }}"
+                                    data-speech-url="{{ $speechAudioUrl ?? '' }}"
+                                    onclick="window.speakEnglish(this.dataset.speechText, 0.95, this.dataset.speechUrl || null)"
                                     title="نطق المصطلح الإنجليزي"
                                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#EEF2FF] text-slate-700 hover:text-[#4F46E5] border border-slate-200 text-xs font-bold cursor-pointer transition"
                                 >
@@ -358,7 +360,9 @@
                                 </button>
                                 <button
                                     type="button"
-                                    onclick="speakEnglish(@js($speechText), 0.6, @js($speechAudioUrl))"
+                                    data-speech-text="{{ $speechText }}"
+                                    data-speech-url="{{ $speechAudioUrl ?? '' }}"
+                                    onclick="window.speakEnglish(this.dataset.speechText, 0.6, this.dataset.speechUrl || null)"
                                     title="نطق المصطلح ببطء (0.6)"
                                     class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-bold font-tech cursor-pointer transition"
                                     dir="ltr"
@@ -471,7 +475,8 @@
                                 <div class="flex items-center gap-1.5">
                                     <button
                                         type="button"
-                                        onclick="speakEnglish(@js($inspectedWord['word']), 0.95)"
+                                        data-speech-text="{{ $inspectedWord['word'] }}"
+                                        onclick="window.speakEnglish(this.dataset.speechText, 0.95)"
                                         title="استمع للكلمة"
                                         class="w-7 h-7 rounded-lg bg-[#EEF2FF] hover:bg-indigo-100 text-[#4F46E5] flex items-center justify-center cursor-pointer"
                                     >
@@ -571,7 +576,9 @@
                             </button>
                             <button
                                 type="button"
-                                onclick="speakEnglish(@js($sentenceSpeechText), 0.7, @js($speechAudioUrl))"
+                                data-speech-text="{{ $sentenceSpeechText }}"
+                                data-speech-url="{{ $speechAudioUrl ?? '' }}"
+                                onclick="window.speakEnglish(this.dataset.speechText, 0.7, this.dataset.speechUrl || null)"
                                 class="px-4 py-2.5 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer transition"
                             >
                                 <span>استماع بطيء</span>
@@ -752,7 +759,9 @@
                         <div class="flex flex-wrap items-center gap-2.5">
                             <button
                                 type="button"
-                                onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']), 0.95, @js($currentQuestion['audio_url'] ?? null))"
+                                data-speech-text="{{ $currentQuestion['english_term'] ?? $currentQuestion['prompt'] }}"
+                                data-speech-url="{{ $currentQuestion['audio_url'] ?? '' }}"
+                                onclick="window.speakEnglish(this.dataset.speechText, 0.95, this.dataset.speechUrl || null)"
                                 class="px-5 py-3 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold text-sm inline-flex items-center gap-2 cursor-pointer transition"
                             >
                                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -763,7 +772,9 @@
                             </button>
                             <button
                                 type="button"
-                                onclick="speakEnglish(@js($currentQuestion['english_term'] ?? $currentQuestion['prompt']), 0.6, @js($currentQuestion['audio_url'] ?? null))"
+                                data-speech-text="{{ $currentQuestion['english_term'] ?? $currentQuestion['prompt'] }}"
+                                data-speech-url="{{ $currentQuestion['audio_url'] ?? '' }}"
+                                onclick="window.speakEnglish(this.dataset.speechText, 0.6, this.dataset.speechUrl || null)"
                                 class="px-4 py-3 rounded-xl bg-[#F8F9FB] hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-sm inline-flex items-center gap-2 cursor-pointer transition"
                             >
                                 <span>بطيء</span>
